@@ -1,0 +1,725 @@
+'use client';
+
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { Camera, ChevronRight, RefreshCw, AlertCircle, Sparkles, ArrowRight, ShieldCheck, Droplets, Sun, Moon, Info } from 'lucide-react';
+
+type FlowStage = 'ready' | 'scanning_front' | 'scanning_left' | 'scanning_right' | 'analyzing' | 'results';
+
+interface SkincareIngredient {
+    name: string;
+    role: string;
+    whyForYou: string;
+    targetArea: string;
+}
+
+const INGREDIENTS_EXPLAINED: SkincareIngredient[] = [
+    {
+        name: 'Hyaluronic Acid (2%)',
+        role: 'Deep Hydration Magnet',
+        whyForYou: 'Pulls moisture deep into dehydrated cheek areas to restore softness and bounce without heaviness.',
+        targetArea: 'For dry cheeks',
+    },
+    {
+        name: 'Niacinamide (3%) + Zinc',
+        role: 'Oil & Pore Balancer',
+        whyForYou: 'Gently balances midday oil in your T-zone while strengthening your natural barrier.',
+        targetArea: 'For T-zone balance',
+    },
+    {
+        name: 'Ceramides NP / AP Complex',
+        role: 'Barrier Repair Mortar',
+        whyForYou: 'Acts like mortar between skin cells, locking in water so hydration doesn’t evaporate in warm air.',
+        targetArea: 'For moisture barrier',
+    },
+    {
+        name: 'Centella Asiatica (Cica)',
+        role: 'Calming Botanical',
+        whyForYou: 'Soothes surface sensitivity and keeps skin cool and even-toned in humid climates.',
+        targetArea: 'For calm & soothing',
+    },
+    {
+        name: 'Plant Squalane',
+        role: 'Breathable Sealant',
+        whyForYou: 'A featherlight plant oil mimicking natural skin lipids that seals hydration without clogging pores.',
+        targetArea: 'For lightweight seal',
+    },
+    {
+        name: 'Mineral SPF 50+ (Zinc Oxide)',
+        role: 'Daily UV Shield',
+        whyForYou: 'Non-greasy, invisible mineral protection preventing sun spots and barrier degradation.',
+        targetArea: 'Daily essential shield',
+    },
+];
+
+export function AIScanPage() {
+    const [flowStage, setFlowStage] = useState<FlowStage>('ready');
+    const [cameraActive, setCameraActive] = useState(false);
+    const [mediaStream, setMediaStream] = useState<MediaStream | null>(null);
+    const [userSnapshot, setUserSnapshot] = useState<string | null>(null);
+    const [guidancePrompt, setGuidancePrompt] = useState('Centre your face');
+    const [resultsTab, setResultsTab] = useState<'ingredients' | 'routine'>('ingredients');
+    const [capturedAngles, setCapturedAngles] = useState({
+        front: false,
+        left: false,
+        right: false,
+    });
+    const [analyzingProgress, setAnalyzingProgress] = useState(0);
+
+    const videoRef = useRef<HTMLVideoElement>(null);
+    const streamRef = useRef<MediaStream | null>(null);
+
+    // Capture the user's actual photo from the live video stream via HTML5 Canvas
+    const captureUserSnapshot = useCallback(() => {
+        if (videoRef.current) {
+            const video = videoRef.current;
+            if (video.videoWidth > 0 && video.videoHeight > 0) {
+                const canvas = document.createElement('canvas');
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                const ctx = canvas.getContext('2d');
+                if (ctx) {
+                    // Mirror horizontally to match what the user saw in their front-facing camera
+                    ctx.translate(canvas.width, 0);
+                    ctx.scale(-1, 1);
+                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                    const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
+                    setUserSnapshot(dataUrl);
+                    return dataUrl;
+                }
+            }
+        }
+        return null;
+    }, []);
+
+    // Safely stop device camera stream
+    const stopCamera = useCallback(() => {
+        if (streamRef.current) {
+            streamRef.current.getTracks().forEach((track) => track.stop());
+            streamRef.current = null;
+        }
+        if (videoRef.current) {
+            videoRef.current.srcObject = null;
+        }
+        setMediaStream(null);
+        setCameraActive(false);
+    }, []);
+
+    // Bind stream to video element whenever mediaStream changes
+    useEffect(() => {
+        if (videoRef.current && mediaStream) {
+            videoRef.current.srcObject = mediaStream;
+            videoRef.current.play().catch((err) => {
+                console.warn('Video auto-play catch:', err);
+            });
+        }
+    }, [mediaStream]);
+
+    // Open device camera directly and show user's live face
+    const startCamera = async () => {
+        try {
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        facingMode: 'user',
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 },
+                    },
+                    audio: false,
+                });
+                streamRef.current = stream;
+                setMediaStream(stream);
+                setCameraActive(true);
+            }
+        } catch (err) {
+            console.warn('Camera access error or permission denied:', err);
+            setCameraActive(false);
+        }
+
+        // Advance to Front Scan immediately
+        setFlowStage('scanning_front');
+    };
+
+    // Clean up camera on unmount
+    useEffect(() => {
+        return () => {
+            stopCamera();
+        };
+    }, [stopCamera]);
+
+    // Continuous Guided Scan Loop: Front -> Left -> Right -> Analyze
+    useEffect(() => {
+        let timer: NodeJS.Timeout;
+
+        if (flowStage === 'scanning_front') {
+            setGuidancePrompt('Look straight ahead.');
+            timer = setTimeout(() => {
+                setGuidancePrompt('Hold still…');
+                timer = setTimeout(() => {
+                    captureUserSnapshot();
+                    setCapturedAngles((prev) => ({ ...prev, front: true }));
+                    setFlowStage('scanning_left');
+                }, 1600);
+            }, 1800);
+        } else if (flowStage === 'scanning_left') {
+            setGuidancePrompt('Turn slightly left.');
+            timer = setTimeout(() => {
+                setGuidancePrompt('Hold still…');
+                timer = setTimeout(() => {
+                    setCapturedAngles((prev) => ({ ...prev, left: true }));
+                    setFlowStage('scanning_right');
+                }, 1600);
+            }, 2000);
+        } else if (flowStage === 'scanning_right') {
+            setGuidancePrompt('Now turn slightly right.');
+            timer = setTimeout(() => {
+                setGuidancePrompt('Hold still…');
+                timer = setTimeout(() => {
+                    // Capture final high-res snapshot of user before stopping camera
+                    captureUserSnapshot();
+                    setCapturedAngles((prev) => ({ ...prev, right: true }));
+                    stopCamera();
+                    setFlowStage('analyzing');
+                }, 1600);
+            }, 2000);
+        }
+
+        return () => clearTimeout(timer);
+    }, [flowStage, stopCamera, captureUserSnapshot]);
+
+    // Send multi-angle scan data to analysis engine
+    useEffect(() => {
+        if (flowStage === 'analyzing') {
+            setAnalyzingProgress(10);
+
+            const interval = setInterval(() => {
+                setAnalyzingProgress((prev) => {
+                    if (prev >= 90) {
+                        return prev;
+                    }
+                    return prev + 15;
+                });
+            }, 300);
+
+            fetch('/api/scan-analysis', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    climate: { temp: '29°C', humidity: '78%', zone: 'Coastal Air' },
+                    metrics: { lighting: '540 LUX', distance: '35cm', stability: '99.4%' },
+                }),
+            })
+                .then((res) => res.json())
+                .then(() => {
+                    clearInterval(interval);
+                    setAnalyzingProgress(100);
+                    setTimeout(() => {
+                        setFlowStage('results');
+                    }, 500);
+                })
+                .catch((err) => {
+                    console.error('Scan analysis fetch error:', err);
+                    clearInterval(interval);
+                    setAnalyzingProgress(100);
+                    setTimeout(() => {
+                        setFlowStage('results');
+                    }, 500);
+                });
+
+            return () => clearInterval(interval);
+        }
+    }, [flowStage]);
+
+    // Reset scan flow back to beginning
+    const resetScan = () => {
+        stopCamera();
+        setUserSnapshot(null);
+        setCapturedAngles({ front: false, left: false, right: false });
+        setAnalyzingProgress(0);
+        setFlowStage('ready');
+    };
+
+    return (
+        <section
+            id="ai-scan"
+            aria-labelledby="scan-heading"
+            className="relative w-full bg-[var(--color-bg-page)] text-[var(--color-text-primary)] py-20 sm:py-28 md:py-36 px-6 sm:px-10 lg:px-16 overflow-hidden selection:bg-[var(--color-surface-note)] selection:text-[var(--color-text-primary)]"
+        >
+            {/* Subtle Warm Atmospheric Glow */}
+            <div
+                className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[850px] h-[520px] bg-[radial-gradient(circle,rgba(246,221,215,0.4)_0%,transparent_70%)] blur-3xl pointer-events-none"
+                aria-hidden="true"
+            />
+
+            <div className="max-w-[1360px] mx-auto">
+                {/* Section Editorial Header */}
+                <div className="flex flex-col items-center text-center max-w-3xl mx-auto mb-12 sm:mb-16">
+                    <div className="inline-flex items-center gap-2.5 mb-4">
+                        <span
+                            className="w-2 h-2 rounded-full bg-[var(--color-action-accent)]"
+                            aria-hidden="true"
+                        />
+                        <span className="text-[10.5px] sm:text-[11.5px] font-semibold tracking-[0.24em] uppercase text-[var(--color-text-muted)] font-mono">
+                            The Scan Journey
+                        </span>
+                    </div>
+
+                    <h2
+                        id="scan-heading"
+                        className="font-serif text-[38px] sm:text-5xl lg:text-[58px] font-normal leading-[1.08] tracking-[-0.025em] text-[var(--color-text-primary)] mb-5"
+                    >
+                        A camera-first AI face scan designed for clarity, not questions.
+                    </h2>
+
+                    <p className="font-sans text-sm sm:text-base text-[var(--color-text-secondary)] leading-relaxed max-w-2xl font-normal">
+                        SHYNNE bypasses 40-minute forms with a 30-second bio-digital camera scan. All skin
+                        types, zero guesswork, real-time ingredient guidance and a calmer routine after.
+                    </p>
+                </div>
+
+                {/* BROWSER WINDOW MOCKUP CONTAINER */}
+                <div className="w-full flex flex-col items-center">
+                    <div className="w-full bg-[#fcf9f6] rounded-[28px] sm:rounded-[40px] border border-[#e8dcd2] shadow-[0_20px_50px_rgba(43,29,26,0.06)] overflow-hidden">
+                        {/* Browser Window Header */}
+                        <div className="w-full bg-[#f4ece5] px-5 sm:px-8 py-3.5 flex items-center justify-between border-b border-[#e8dcd2]">
+                            <div className="flex items-center gap-2">
+                                <span className="w-3 h-3 rounded-full bg-[#f28e82]" />
+                                <span className="w-3 h-3 rounded-full bg-[#fdd663]" />
+                                <span className="w-3 h-3 rounded-full bg-[#81c995]" />
+                            </div>
+
+                            <span className="font-mono text-[10px] sm:text-[11px] text-[var(--color-text-muted)] tracking-wider uppercase">
+                                shynne://camera-scan.ai &middot; bio-digital skin analysis
+                            </span>
+
+                            <div className="flex items-center gap-2">
+                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-mono bg-white border border-[#e8dcd2] text-[var(--color-text-primary)]">
+                                    <span
+                                        className={`w-1.5 h-1.5 rounded-full ${
+                                            cameraActive || userSnapshot ? 'bg-[var(--color-action-accent)] animate-pulse' : 'bg-amber-500'
+                                        }`}
+                                    />
+                                    {cameraActive ? 'Camera Live' : userSnapshot ? 'Your Portrait' : 'Ready'}
+                                </span>
+                            </div>
+                        </div>
+
+                        {/* Dual-Column Viewport: Left Viewfinder, Right Skincare Control Panel */}
+                        <div className="p-5 sm:p-8 md:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                            {/* LEFT: Viewfinder / Video Feed */}
+                            <div className="lg:col-span-7 relative w-full aspect-[4/3] sm:aspect-[16/11] rounded-[24px] sm:rounded-[30px] overflow-hidden bg-[#181312] shadow-inner border border-[#d6c5bb] flex items-center justify-center">
+                                {/* 1. Video element: ALWAYS mounted so videoRef is never null */}
+                                <video
+                                    ref={videoRef}
+                                    autoPlay
+                                    playsInline
+                                    muted
+                                    onLoadedMetadata={() => {
+                                        if (videoRef.current) {
+                                            videoRef.current.play().catch((e) => console.log('play on metadata', e));
+                                        }
+                                    }}
+                                    className={`w-full h-full object-cover -scale-x-100 ${
+                                        cameraActive && flowStage !== 'results' ? 'block' : 'hidden'
+                                    }`}
+                                />
+
+                                {/* 2. User's captured snapshot (Displayed after scan is complete) */}
+                                {flowStage === 'results' && userSnapshot ? (
+                                    <img
+                                        src={userSnapshot}
+                                        alt="Your scanned face"
+                                        className="w-full h-full object-cover object-center"
+                                    />
+                                ) : !cameraActive && userSnapshot ? (
+                                    <img
+                                        src={userSnapshot}
+                                        alt="Your captured portrait"
+                                        className="w-full h-full object-cover object-center"
+                                    />
+                                ) : !cameraActive && flowStage === 'ready' ? (
+                                    /* Serene Luxury Camera Aperture Preview (NO random stock model) */
+                                    <div className="flex flex-col items-center justify-center text-center p-8 pointer-events-none">
+                                        <div className="w-16 h-16 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-4 text-white/60">
+                                            <Camera className="w-7 h-7 text-[var(--color-action-accent)]" />
+                                        </div>
+                                        <span className="font-serif text-lg text-white/90 mb-1">
+                                            Camera Viewport
+                                        </span>
+                                        <span className="font-sans text-xs text-white/50 max-w-xs">
+                                            Click &ldquo;Scan My Face&rdquo; to turn on your camera and see yourself inside the frame.
+                                        </span>
+                                    </div>
+                                ) : null}
+
+                                {/* Subtle Luxury Face Outline (Warm hairline oval guide) */}
+                                {(flowStage === 'ready' ||
+                                    flowStage === 'scanning_front' ||
+                                    flowStage === 'scanning_left' ||
+                                    flowStage === 'scanning_right') && (
+                                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
+                                        <div
+                                            className={`w-[58%] h-[74%] rounded-[50%] border-[1.5px] transition-all duration-700 relative flex items-center justify-center ${
+                                                guidancePrompt.includes('Hold still')
+                                                    ? 'border-[var(--color-action-accent)] shadow-[0_0_28px_rgba(232,154,127,0.4)]'
+                                                    : 'border-white/60 shadow-[0_0_20px_rgba(255,255,255,0.15)]'
+                                            }`}
+                                        >
+                                            {/* Alignment notches */}
+                                            <span className="absolute top-0 left-1/2 -translate-x-1/2 w-4 h-[1.5px] bg-white/70" />
+                                            <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-[1.5px] bg-white/70" />
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Continuous Guided Scan Pose Prompts */}
+                                {(flowStage === 'scanning_front' ||
+                                    flowStage === 'scanning_left' ||
+                                    flowStage === 'scanning_right') && (
+                                    <div className="absolute bottom-10 inset-x-4 flex flex-col items-center pointer-events-none z-20">
+                                        <div className="px-5 py-2.5 rounded-full bg-[#1b1411]/90 backdrop-blur-md text-white border border-white/15 shadow-lg">
+                                            <span className="font-serif text-sm sm:text-base font-normal tracking-wide">
+                                                {guidancePrompt}
+                                            </span>
+                                        </div>
+
+                                        {/* 3-View Continuous Progress Bar */}
+                                        <div className="flex items-center gap-2 mt-3 bg-black/60 px-3.5 py-1.5 rounded-full backdrop-blur-sm">
+                                            <span
+                                                className={`text-[9.5px] font-mono px-2.5 py-0.5 rounded-full ${
+                                                    capturedAngles.front
+                                                        ? 'bg-[var(--color-action-accent)]/20 text-[var(--color-action-accent)] border border-[var(--color-action-accent)]/30'
+                                                        : flowStage === 'scanning_front'
+                                                        ? 'bg-[var(--color-action-accent)] text-white font-semibold'
+                                                        : 'text-white/60'
+                                                }`}
+                                            >
+                                                {capturedAngles.front ? '✓ Front' : 'Front'}
+                                            </span>
+                                            <span
+                                                className={`text-[9.5px] font-mono px-2.5 py-0.5 rounded-full ${
+                                                    capturedAngles.left
+                                                        ? 'bg-[var(--color-action-accent)]/20 text-[var(--color-action-accent)] border border-[var(--color-action-accent)]/30'
+                                                        : flowStage === 'scanning_left'
+                                                        ? 'bg-[var(--color-action-accent)] text-white font-semibold'
+                                                        : 'text-white/60'
+                                                }`}
+                                            >
+                                                {capturedAngles.left ? '✓ Left' : 'Left'}
+                                            </span>
+                                            <span
+                                                className={`text-[9.5px] font-mono px-2.5 py-0.5 rounded-full ${
+                                                    capturedAngles.right
+                                                        ? 'bg-[var(--color-action-accent)]/20 text-[var(--color-action-accent)] border border-[var(--color-action-accent)]/30'
+                                                        : flowStage === 'scanning_right'
+                                                        ? 'bg-[var(--color-action-accent)] text-white font-semibold'
+                                                        : 'text-white/60'
+                                                }`}
+                                            >
+                                                {capturedAngles.right ? '✓ Right' : 'Right'}
+                                            </span>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Analyzing Mode Overlay ("Looking at your skin…") */}
+                                {flowStage === 'analyzing' && (
+                                    <div className="absolute inset-0 bg-black/75 backdrop-blur-md flex flex-col items-center justify-center p-6 z-20">
+                                        <div className="relative w-20 h-20 mb-6 flex items-center justify-center">
+                                            <div className="absolute inset-0 rounded-full border border-[var(--color-action-accent)]/30 animate-ping" />
+                                            <div className="w-12 h-12 rounded-full bg-[#f6ddd7] flex items-center justify-center text-[var(--color-text-primary)]">
+                                                <Sparkles className="w-5 h-5 text-[var(--color-action-accent)] animate-pulse" />
+                                            </div>
+                                        </div>
+
+                                        <h3 className="font-serif text-2xl text-white mb-2 font-normal">
+                                            Looking at your skin&hellip;
+                                        </h3>
+                                        <p className="font-sans text-xs text-white/70 max-w-xs text-center mb-6 leading-relaxed">
+                                            Analyzing your multi-angle facial captures, barrier resilience, and hydration.
+                                        </p>
+
+                                        <div className="w-48 bg-white/20 h-1.5 rounded-full overflow-hidden mb-2">
+                                            <div
+                                                className="h-full bg-[var(--color-action-accent)] transition-all duration-300 ease-out"
+                                                style={{ width: `${analyzingProgress}%` }}
+                                            />
+                                        </div>
+                                        <span className="font-mono text-[10px] text-white/60">
+                                            {analyzingProgress}% calibrated
+                                        </span>
+                                    </div>
+                                )}
+
+                                {/* Results Mapped Portrait Overlays (Positioned cleanly on the user's face) */}
+                                {flowStage === 'results' && (
+                                    <div className="absolute inset-0 pointer-events-none z-10">
+                                        <div className="absolute top-[22%] left-[16%] sm:left-[20%] bg-[#201815]/90 backdrop-blur-md text-white text-[9px] font-mono px-2.5 py-1 rounded-md border border-white/20 shadow-md flex items-center gap-1.5">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-action-accent)]" />
+                                            <span>Forehead: Balanced Lipids</span>
+                                        </div>
+                                        <div className="absolute top-[44%] right-[10%] sm:right-[15%] bg-[#201815]/90 backdrop-blur-md text-white text-[9px] font-mono px-2.5 py-1 rounded-md border border-white/20 shadow-md flex items-center gap-1.5">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-action-accent)]" />
+                                            <span>Cheeks: Surface Dehydration</span>
+                                        </div>
+                                        <div className="absolute bottom-[22%] left-[24%] sm:left-[28%] bg-[#201815]/90 backdrop-blur-md text-white text-[9px] font-mono px-2.5 py-1 rounded-md border border-white/20 shadow-md flex items-center gap-1.5">
+                                            <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-action-accent)]" />
+                                            <span>Barrier Health: 78% Resilient</span>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* Top Viewfinder Telemetry Bar */}
+                                <div className="absolute top-3 inset-x-3 flex items-center justify-between z-20 pointer-events-none">
+                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md text-white font-mono text-[9.5px]">
+                                        <span
+                                            className={`w-1.5 h-1.5 rounded-full ${
+                                                cameraActive ? 'bg-red-500 animate-pulse' : 'bg-[var(--color-action-accent)]'
+                                            }`}
+                                        />
+                                        {cameraActive ? 'LIVE CAMERA' : userSnapshot ? 'YOUR FACE' : 'STANDBY'}
+                                    </span>
+                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md text-[var(--color-action-accent)] font-mono text-[9.5px]">
+                                        540 LUX &middot; OPTIMAL LIGHTING
+                                    </span>
+                                </div>
+
+                                {/* Bottom Viewfinder Metadata Bar */}
+                                <div className="absolute bottom-3 inset-x-3 flex items-center justify-between z-20 pointer-events-none">
+                                    <span className="text-[9.5px] font-mono text-white/70 bg-black/40 px-2 py-0.5 rounded">
+                                        DISTANCE: 35 CM
+                                    </span>
+                                    <span className="text-[9.5px] font-mono text-white/70 bg-black/40 px-2 py-0.5 rounded">
+                                        {flowStage === 'results' ? 'CONFIDENCE: 98.6%' : '3-ANGLE CAPTURE'}
+                                    </span>
+                                </div>
+                            </div>
+
+                            {/* RIGHT: Skincare Intelligence & Control Panel */}
+                            <div className="lg:col-span-5 flex flex-col justify-between h-full">
+                                {flowStage !== 'results' ? (
+                                    /* CAMERA / SCANNING STATE */
+                                    <div>
+                                        <span className="font-mono text-[10px] font-semibold tracking-[0.22em] uppercase text-[var(--color-text-muted)] block mb-2">
+                                            Stage 01 &middot; Live Positioning
+                                        </span>
+
+                                        <h3 className="font-serif text-[28px] sm:text-[34px] font-normal leading-[1.12] text-[var(--color-text-primary)] mb-3">
+                                            Let’s get to know your skin.
+                                        </h3>
+
+                                        <p className="font-sans text-xs sm:text-[13.5px] text-[var(--color-text-secondary)] leading-relaxed mb-6 font-normal">
+                                            Keep your face inside the frame and follow the prompts. Your camera
+                                            remains live so you can follow the three gentle angles.
+                                        </p>
+
+                                        {/* Soft Blush Pills */}
+                                        <div className="space-y-2.5 mb-6">
+                                            <div className="w-full flex items-center justify-between px-4 py-3 rounded-[16px] bg-[#f8ddd6] text-xs">
+                                                <span className="font-mono text-[9.5px] font-semibold tracking-wider uppercase text-[var(--color-espresso)]/80">
+                                                    Lighting
+                                                </span>
+                                                <span className="font-sans font-medium text-[var(--color-espresso)]">
+                                                    Direct &amp; Diffused (540 lux)
+                                                </span>
+                                            </div>
+                                            <div className="w-full flex items-center justify-between px-4 py-3 rounded-[16px] bg-[#f8ddd6] text-xs">
+                                                <span className="font-mono text-[9.5px] font-semibold tracking-wider uppercase text-[var(--color-espresso)]/80">
+                                                    Distance
+                                                </span>
+                                                <span className="font-sans font-medium text-[var(--color-espresso)]">
+                                                    30 - 45 cm (Ideal Eye-Level)
+                                                </span>
+                                            </div>
+                                            <div className="w-full flex items-center justify-between px-4 py-3 rounded-[16px] bg-[#f8ddd6] text-xs">
+                                                <span className="font-mono text-[9.5px] font-semibold tracking-wider uppercase text-[var(--color-espresso)]/80">
+                                                    Face Guide
+                                                </span>
+                                                <span className="font-sans font-medium text-[var(--color-espresso)]">
+                                                    Front &rarr; Left &rarr; Right
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <div className="p-3.5 rounded-[16px] bg-[#f6eee7] border border-[#ecdcd3] mb-6">
+                                            <p className="text-[11.5px] font-sans text-[var(--color-text-secondary)] leading-relaxed m-0">
+                                                <span className="font-semibold text-[var(--color-text-primary)]">Tip: </span>
+                                                Avoid heavy backlight or cast shadows for accurate epidermal reflectance.
+                                            </p>
+                                        </div>
+
+                                        {/* Action Button */}
+                                        <button
+                                            type="button"
+                                            onClick={startCamera}
+                                            disabled={flowStage !== 'ready'}
+                                            className="w-full py-3.5 px-6 rounded-full bg-[#201815] text-[#fbf7f4] font-medium text-xs sm:text-sm tracking-wide transition-all hover:bg-[#120d0b] shadow-md flex items-center justify-center gap-2 group cursor-pointer disabled:opacity-80"
+                                        >
+                                            <Camera className="w-4 h-4 text-[var(--color-action-accent)]" />
+                                            <span>
+                                                {flowStage === 'ready'
+                                                    ? 'Scan My Face'
+                                                    : flowStage === 'analyzing'
+                                                    ? 'Analyzing Skin...'
+                                                    : 'Scanning in Progress…'}
+                                            </span>
+                                            <ChevronRight className="w-4 h-4 transition-transform group-hover:translate-x-1 text-[var(--color-action-accent)]" />
+                                        </button>
+                                    </div>
+                                ) : (
+                                    /* RESULTS STATE: Clear, Plain-English, Educational Ingredients Breakdown */
+                                    <div>
+                                        <div className="flex items-center justify-between mb-2">
+                                            <span className="font-mono text-[10px] font-semibold tracking-[0.2em] uppercase text-[var(--color-action-accent)]">
+                                                Analysis Verified &middot; Coastal Profile
+                                            </span>
+
+                                            {/* Sub-tabs between Ingredients and Full Routine */}
+                                            <div className="inline-flex p-1 rounded-full bg-[#f4ece5] text-[10.5px] font-mono">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setResultsTab('ingredients')}
+                                                    className={`px-3 py-1 rounded-full transition-all ${
+                                                        resultsTab === 'ingredients'
+                                                            ? 'bg-white text-[var(--color-text-primary)] font-semibold shadow-xs'
+                                                            : 'text-[var(--color-text-secondary)] hover:text-black'
+                                                    }`}
+                                                >
+                                                    Ingredients
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setResultsTab('routine')}
+                                                    className={`px-3 py-1 rounded-full transition-all ${
+                                                        resultsTab === 'routine'
+                                                            ? 'bg-white text-[var(--color-text-primary)] font-semibold shadow-xs'
+                                                            : 'text-[var(--color-text-secondary)] hover:text-black'
+                                                    }`}
+                                                >
+                                                    Daily Routine
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <h3 className="font-serif text-[28px] sm:text-[32px] font-normal leading-[1.12] text-[var(--color-text-primary)] mb-1">
+                                            Your skin, right now.
+                                        </h3>
+
+                                        {/* Plain-English Skin Diagnosis Card */}
+                                        <div className="p-3.5 rounded-[18px] bg-[#f5ede5] border border-[#e8dcd2] mb-4 text-left">
+                                            <div className="flex items-center gap-2 mb-1">
+                                                <span className="w-2 h-2 rounded-full bg-[var(--color-action-accent)]" />
+                                                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--color-espresso)]">
+                                                    Profile: Combination Skin (Dehydrated Cheeks)
+                                                </span>
+                                            </div>
+                                            <p className="font-sans text-xs text-[var(--color-text-secondary)] leading-relaxed m-0">
+                                                Your barrier is <strong>78% healthy</strong>, but humidity and heat are causing surface water to evaporate from your cheeks while your T-zone produces a mild protective oil sheen.
+                                            </p>
+                                        </div>
+
+                                        {resultsTab === 'ingredients' ? (
+                                            /* 1. INGREDIENTS TAB: Explains WHY each ingredient works for YOUR skin */
+                                            <div className="space-y-2 mb-5 max-h-[310px] overflow-y-auto pr-1">
+                                                {INGREDIENTS_EXPLAINED.map((item, idx) => (
+                                                    <div
+                                                        key={idx}
+                                                        className="p-3 rounded-[16px] bg-[#f8ddd6] text-left transition-all hover:bg-[#f5d2c8]"
+                                                    >
+                                                        <div className="flex items-center justify-between mb-1">
+                                                            <span className="font-mono text-[10px] font-bold text-[var(--color-espresso)]">
+                                                                {item.name}
+                                                            </span>
+                                                            <span className="font-sans text-[10px] font-medium text-[var(--color-action-accent)] bg-white/70 px-2 py-0.5 rounded-full">
+                                                                {item.targetArea}
+                                                            </span>
+                                                        </div>
+                                                        <p className="font-sans text-[11.5px] text-[var(--color-espresso)]/85 leading-snug m-0">
+                                                            {item.whyForYou}
+                                                        </p>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            /* 2. ROUTINE TAB: Morning vs Evening Steps in Plain English */
+                                            <div className="space-y-3 mb-5 max-h-[310px] overflow-y-auto pr-1 text-left">
+                                                {/* Morning */}
+                                                <div className="p-3.5 rounded-[16px] bg-white border border-[#f0e6e0]">
+                                                    <div className="flex items-center gap-1.5 font-mono text-[10.5px] font-bold text-[var(--color-espresso)] mb-2 uppercase">
+                                                        <Sun className="w-3.5 h-3.5 text-amber-600" />
+                                                        <span>Morning: Quench &amp; Shield</span>
+                                                    </div>
+                                                    <ol className="font-sans text-xs space-y-1.5 pl-4 list-decimal text-[var(--color-text-secondary)]">
+                                                        <li><strong>Gentle Milky Cleanser</strong> &ndash; Cleanse without stripping moisture.</li>
+                                                        <li><strong>Hyaluronic Acid (2%)</strong> &ndash; Plump dry cheek zones with water.</li>
+                                                        <li><strong>Niacinamide (3%)</strong> &ndash; Keep forehead oil balanced all day.</li>
+                                                        <li><strong>Mineral SPF 50+</strong> &ndash; Essential sun shield against dark spots.</li>
+                                                    </ol>
+                                                </div>
+
+                                                {/* Evening */}
+                                                <div className="p-3.5 rounded-[16px] bg-white border border-[#f0e6e0]">
+                                                    <div className="flex items-center gap-1.5 font-mono text-[10.5px] font-bold text-[var(--color-espresso)] mb-2 uppercase">
+                                                        <Moon className="w-3.5 h-3.5 text-indigo-700" />
+                                                        <span>Evening: Repair &amp; Seal</span>
+                                                    </div>
+                                                    <ol className="font-sans text-xs space-y-1.5 pl-4 list-decimal text-[var(--color-text-secondary)]">
+                                                        <li><strong>Squalane Oil Cleanser</strong> &ndash; Gently dissolve SPF and pollution.</li>
+                                                        <li><strong>Ceramide Cream</strong> &ndash; Rebuild the skin barrier while you sleep.</li>
+                                                        <li><strong>Centella Asiatica (Cica)</strong> &ndash; Calm any redness or irritation.</li>
+                                                    </ol>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Action Buttons */}
+                                        <div className="space-y-2.5">
+                                            <button
+                                                type="button"
+                                                className="w-full py-3.5 px-6 rounded-full bg-[#201815] text-[#fbf7f4] font-medium text-xs sm:text-sm tracking-wide transition-all hover:bg-black shadow-md flex items-center justify-center gap-2 cursor-pointer"
+                                            >
+                                                <span>Save to My Routine Profile</span>
+                                                <ArrowRight className="w-4 h-4 text-[var(--color-action-accent)]" />
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={resetScan}
+                                                className="w-full py-2.5 px-4 rounded-full border border-[#ecdcd3] text-[var(--color-text-secondary)] font-mono text-[11px] hover:bg-white transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                                            >
+                                                <RefreshCw className="w-3.5 h-3.5" />
+                                                <span>Retake Scan</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* CLINICAL ESTHETICIAN ADVISORY & WARNING NOTICE */}
+                    <div className="mt-12 sm:mt-14 w-full max-w-4xl mx-auto">
+                        <div className="p-4 sm:p-5 rounded-[22px] bg-[#fcf5ef] border border-[#e8d5cb] shadow-sm flex items-start gap-4 text-left">
+                            <div className="w-8 h-8 rounded-full bg-[#f6ded7] flex items-center justify-center text-[var(--color-action-accent)] flex-shrink-0 mt-0.5">
+                                <AlertCircle className="w-4 h-4" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                                <span className="font-mono text-[9.5px] font-semibold tracking-[0.2em] uppercase text-[var(--color-text-muted)] block mb-1">
+                                    Clinical Advisory &middot; Active Building Phase
+                                </span>
+                                <p className="font-sans text-xs text-[var(--color-text-secondary)] leading-relaxed m-0 font-normal">
+                                    The SHYNNE AI scan is currently in clinical validation. While our proprietary
+                                    bio-digital model delivers high-accuracy observational analysis and ingredient
+                                    matching, we encourage users to always verify findings with a licensed
+                                    esthetician or dermatologist before initiating intensive treatments.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    );
+}
+
+export const AIScanJourney = AIScanPage;
+export default AIScanPage;

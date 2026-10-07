@@ -1,0 +1,191 @@
+:root {
+  /*
+    SHYNNE COLOR SYSTEM
+    Warm Bio-Digital Editorial Foundations
+    Source: docs/design-system.md (Approved Design v1.0)
+  */
+
+  /* Neutrals */
+  --color-ivory: #fffdf9; /* usage: Primary page canvas and elevated warm surfaces */
+  --color-cream: #f8f1e8; /* usage: Scan, routine and rewards section backgrounds */
+  --color-oat: #fbf8f0; /* usage: Climate background and selected light text */
+  --color-sand: #f3efe5; /* usage: Problem section background */
+  --color-white: #ffffff; /* usage: Interface surfaces and inverse text */
+
+  /* Accents */
+  --color-blush: #f6ddd7; /* usage: AI notes, rewards and intelligent-guidance surfaces */
+  --color-peach: #e89a7f; /* usage: Signals, emphasis and progress */
+  --color-peach-alt: #e8a07f; /* usage: Existing climate and editorial accents */
+  --color-peach-soft: #f8cdbb; /* usage: Supporting text on dark surfaces */
+  --color-peach-muted: #edbfaf; /* usage: Muted accents and toolbar details */
+
+  /* Editorial */
+  --color-espresso: #2b1d1a; /* usage: Primary text, primary actions and dark sections */
+  --color-charcoal: #292621; /* usage: Existing editorial headings */
+  --color-brown: #6f5a54; /* usage: Body text and supporting labels */
+  --color-brown-muted: #927d76; /* usage: Secondary metadata */
+  --color-earth: #5e564b; /* usage: Existing climate and editorial copy */
+  --color-border: #dfcfc8; /* usage: Input, card and panel boundaries */
+
+  /* Botanical */
+  --color-forest-deep: #102b22; /* usage: Climate overlays */
+  --color-forest: #173c2e; /* usage: Supporting natural-care accents */
+  --color-moss: #66775e; /* usage: Botanical labels */
+  --color-sage: #a7b69b; /* usage: Muted botanical signals */
+  --color-mist: #dde7e1; /* usage: Light supporting text on forest surfaces */
+  --color-citron: #e89a7f; /* usage: High-attention highlights aligned to brand peach/terracotta */
+
+  /* Glows */
+  --color-glow-hero-blush: #f5c3b3; /* usage: Hero blush ambient glow (66% opacity) */
+  --color-glow-hero-cream: #f8e1c6; /* usage: Hero cream ambient glow (82% opacity) */
+  --color-glow-warm-peach: #f1bfaa; /* usage: Warm peach atmospheric glow (50% opacity) */
+  --color-glow-pale-peach: #f4c9b6; /* usage: Pale peach atmospheric glow (50% opacity) */
+
+  /* Status */
+  --color-success: #173c2e; /* usage: Positive state confirmation paired with text/icon */
+  --color-success-bg: #eaf2ed; /* usage: Subtle success surface background */
+  --color-warning: #b36e18; /* usage: Cautionary signals and low-stock reminders */
+  --color-warning-bg: #fdf6ec; /* usage: Subtle warning surface background */
+  --color-error: #b8332c; /* usage: Validation errors and camera-denied states */
+  --color-error-bg: #faeae8; /* usage: Subtle error surface background */
+  --color-info: #2a627c; /* usage: Contextual tips and informational notices */
+  --color-info-bg: #eaf3f7; /* usage: Subtle informative surface background */
+
+  /* Base */
+  --color-black: #000000; /* usage: Base black */
+  --color-transparent: transparent; /* usage: Transparent value */
+
+  /*
+    ============================================================
+    CANONICAL SHYNNE PRIMITIVE TOKENS
+    (docs/design-system.md Section 6 Specification)
+    ============================================================
+  */
+  --shynne-ivory: #fffdf9;
+  --shynne-cream: #f8f1e8;
+  --shynne-oat: #fbf8f0;
+  --shynne-sand: #f3efe5;
+  --shynne-blush: #f6ddd7;
+
+  --shynne-peach: #e89a7f;
+  --shynne-peach-alt: #e8a07f;
+  --shynne-peach-soft: #f8cdbb;
+  --shynne-peach-muted: #edbfaf;
+
+  --shynne-espresso: #2b1d1a;
+  --shynne-charcoal: #292621;
+  --shynne-brown: #6f5a54;
+  --shynne-brown-muted: #927d76;
+  --shynne-earth: #5e564b;
+
+  --shynne-forest-deep: #102b22;
+  --shynne-forest: #173c2e;
+  --shynne-moss: #66775e;
+  --shynne-sage: #a7b69b;
+  --shynne-mist: #dde7e1;
+  --shynne-citron: #e89a7f;
+
+  --shynne-border: #dfcfc8;
+  --shynne-white: #ffffff;
+
+  /*
+    Atmospheric Surface Glow Values with Alpha (Section 7)
+  */
+  --shynne-glow-hero-blush: rgba(245, 195, 179, 0.66);
+  --shynne-glow-hero-cream: rgba(248, 225, 198, 0.82);
+  --shynne-glow-peach: rgba(241, 191, 170, 0.50);
+  --shynne-glow-peach-pale: rgba(244, 201, 182, 0.50);
+
+  /* Legacy */
+  /*
+    Legacy compatibility tokens to prevent visual breakage
+    until semantics.css is updated.
+  */
+  --color-neutral-25: var(--color-ivory);
+  --color-neutral-50: var(--color-oat);
+  --color-neutral-100: var(--color-cream);
+  --color-neutral-200: var(--color-border);
+  --color-neutral-300: #cfbdb5;
+  --color-neutral-400: var(--color-brown-muted);
+  --color-neutral-500: var(--color-brown);
+  --color-neutral-600: var(--color-earth);
+  --color-neutral-700: #443733;
+  --color-neutral-800: var(--color-charcoal);
+  --color-neutral-900: var(--color-espresso);
+  --color-neutral-950: #1b1210;
+
+  --color-primary-25: #fffdf9;
+  --color-primary-50: #fdf5f2;
+  --color-primary-100: var(--color-blush);
+  --color-primary-200: var(--color-peach-soft);
+  --color-primary-300: var(--color-peach-muted);
+  --color-primary-400: var(--color-peach-alt);
+  --color-primary-500: var(--color-peach);
+  --color-primary-600: var(--color-espresso);
+  --color-primary-700: #241815;
+  --color-primary-800: #1d1311;
+  --color-primary-900: #160e0d;
+  --color-primary-950: #100b0a;
+
+  --color-secondary-50: #f2f7f4;
+  --color-secondary-100: var(--color-mist);
+  --color-secondary-200: var(--color-sage);
+  --color-secondary-300: var(--color-moss);
+  --color-secondary-400: #2d5a49;
+  --color-secondary-500: var(--color-forest);
+  --color-secondary-600: var(--color-forest-deep);
+  --color-secondary-700: #0d211a;
+  --color-secondary-800: #0a1914;
+  --color-secondary-900: #06110d;
+  --color-secondary-950: #040907;
+
+  --color-sun-50: var(--color-oat);
+  --color-sun-100: var(--color-blush);
+  --color-sun-500: var(--color-espresso);
+  --color-sun-600: #1d1311;
+
+  --color-navy-50: var(--color-cream);
+  --color-navy-600: var(--color-espresso);
+  --color-navy-700: var(--color-charcoal);
+  --color-navy-800: #1b1210;
+  --color-navy-900: #140d0c;
+
+  --color-ocean-50: var(--color-mist);
+  --color-ocean-500: var(--color-moss);
+  --color-ocean-600: var(--color-forest);
+  --color-ocean-700: var(--color-forest-deep);
+
+  --color-sky-400: var(--color-peach-soft);
+
+  --color-success-50: var(--color-success-bg);
+  --color-success-100: #ddeee3;
+  --color-success-200: #bfe0cd;
+  --color-success-500: #2d7a5b;
+  --color-success-600: #1f6147;
+  --color-success-700: var(--color-success);
+  --color-success-800: #0f2b20;
+
+  --color-warning-50: var(--color-warning-bg);
+  --color-warning-100: #fae4c4;
+  --color-warning-200: #f5cfa0;
+  --color-warning-500: #d48b28;
+  --color-warning-600: var(--color-warning);
+  --color-warning-700: #8c520e;
+  --color-warning-800: #673b07;
+
+  --color-error-50: var(--color-error-bg);
+  --color-error-100: #fad1cc;
+  --color-error-200: #f5aba2;
+  --color-error-500: #d6453d;
+  --color-error-600: var(--color-error);
+  --color-error-700: #962620;
+  --color-error-800: #741c17;
+
+  --color-info-50: var(--color-info-bg);
+  --color-info-100: #cce4ee;
+  --color-info-200: #a7cfdf;
+  --color-info-500: #387b99;
+  --color-info-600: var(--color-info);
+  --color-info-700: #1d4b60;
+  --color-info-800: #143544;
+}

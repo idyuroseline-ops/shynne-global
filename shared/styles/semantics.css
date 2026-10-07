@@ -1,0 +1,173 @@
+:root {
+  /* ============================================================
+     SHYNNE SEMANTIC TOKENS
+     Warm Bio-Digital Editorial Foundations
+     Source: docs/design-system.md Section 6
+     ============================================================ */
+
+  /* Background */
+  --color-bg-page: var(--shynne-ivory); /* usage: Primary canvas and elevated warm surfaces */
+  --color-bg-section: var(--shynne-cream); /* usage: Scan, routine and rewards section backgrounds */
+  --color-bg-soft: var(--shynne-blush); /* usage: AI notes, rewards and guidance surfaces */
+  --color-bg-inverse: var(--shynne-espresso); /* usage: Dark editorial sections, hero and footer */
+  --color-bg-alt: var(--shynne-oat); /* usage: Climate background and alternative light surfaces */
+
+  /* Surface */
+  --color-surface: var(--shynne-white); /* usage: Standard interface and card surfaces */
+  --color-surface-warm: var(--shynne-ivory); /* usage: Elevated warm card surfaces */
+  --color-surface-note: var(--shynne-blush); /* usage: Intelligent guidance callout notes */
+  --color-surface-hover: var(--shynne-cream); /* usage: Interactive card and row hover state */
+  --color-surface-active: #ede1d2; /* usage: Pressed and active element surface */
+  --color-surface-elevated: var(--shynne-white); /* usage: Floating modals, popovers and tooltips */
+
+  /* Action */
+  --color-action-primary: var(--shynne-espresso); /* usage: Primary button background and major CTAs */
+  --color-action-primary-hover: #1b1210; /* usage: Primary CTA hover and pressed state */
+  --color-action-primary-text: var(--shynne-white); /* usage: Primary action button text */
+  --color-action-secondary: transparent; /* usage: Secondary button surface */
+  --color-action-secondary-border: var(--shynne-border); /* usage: Secondary button boundary */
+  --color-action-secondary-hover: var(--shynne-cream); /* usage: Secondary button hover surface */
+  --color-action-accent: var(--shynne-peach); /* usage: Signals, progress bars and accent actions */
+  --color-action-accent-hover: var(--shynne-peach-alt); /* usage: Accent action hover state */
+  --color-action-highlight: var(--shynne-peach); /* usage: High-attention focus cues and badges */
+  --color-action-disabled: #e6dedb; /* usage: Disabled control background */
+  --color-action-disabled-text: var(--shynne-brown-muted); /* usage: Disabled control label */
+
+  /* Text */
+  --color-text-primary: var(--shynne-espresso); /* usage: Primary text, headlines and dark section canvas */
+  --color-text-secondary: var(--shynne-brown); /* usage: Body text and supporting labels */
+  --color-text-muted: var(--shynne-brown-muted); /* usage: Secondary metadata, timestamps and subtle captions */
+  --color-text-inverse: var(--shynne-ivory); /* usage: Light text on espresso and forest surfaces */
+  --color-text-accent: var(--shynne-peach); /* usage: Highlighted inline text and progress labels */
+  --color-text-botanical: var(--shynne-forest); /* usage: Botanical labels and natural-care signals */
+
+  /* Border */
+  --color-border-default: var(--shynne-border); /* usage: Standard card, panel and input boundaries */
+  --color-border-subtle: #f0e6e1; /* usage: Delicate dividers and internal card partitions */
+  --color-border-strong: #cfbdb5; /* usage: Emphasized section borders and dividers */
+  --color-border-focus: var(--shynne-peach); /* usage: Keyboard focus-visible indicator ring */
+  --color-border-inverse: rgba(255, 255, 255, 0.15); /* usage: Subtle dividers on dark espresso surfaces */
+
+  /* Feedback */
+  --color-feedback-success: var(--color-success); /* usage: Positive check-in and readiness states */
+  --color-feedback-success-bg: var(--color-success-bg); /* usage: Subtle positive alert container */
+  --color-feedback-warning: var(--color-warning); /* usage: Low-stock reminders and caution notices */
+  --color-feedback-warning-bg: var(--color-warning-bg); /* usage: Subtle warning alert container */
+  --color-feedback-error: var(--color-error); /* usage: Form validation and camera error states */
+  --color-feedback-error-bg: var(--color-error-bg); /* usage: Subtle error alert container */
+  --color-feedback-info: var(--color-info); /* usage: Contextual tips and informational notices */
+  --color-feedback-info-bg: var(--color-info-bg); /* usage: Subtle info alert container */
+
+  /* ============================================================
+     SHORTHAND COMPONENT & LAYOUT ALIASES
+     ============================================================ */
+  --bg-page: var(--color-bg-page);
+  --bg-section: var(--color-bg-section);
+  --bg-soft: var(--color-bg-soft);
+  --bg-inverse: var(--color-bg-inverse);
+
+  --bg-surface: var(--color-surface);
+  --bg-surface-warm: var(--color-surface-warm);
+  --bg-surface-note: var(--color-surface-note);
+  --bg-surface-hover: var(--color-surface-hover);
+  --bg-surface-active: var(--color-surface-active);
+  --bg-surface-elevated: var(--color-surface-elevated);
+
+  --bg-primary: var(--color-action-primary);
+  --bg-primary-hover: var(--color-action-primary-hover);
+  --bg-primary-subtle: var(--color-bg-soft);
+
+  --bg-secondary: var(--shynne-forest);
+  --bg-secondary-hover: #102b22;
+  --bg-secondary-subtle: #dde7e1;
+
+  --bg-danger: var(--color-feedback-error);
+  --bg-danger-hover: #962620;
+  --bg-danger-subtle: var(--color-feedback-error-bg);
+
+  --foreground: var(--color-text-primary);
+  --background: var(--color-bg-page);
+
+  --text-base: var(--color-text-primary);
+  --text-primary: var(--color-text-primary);
+  --text-secondary: var(--color-text-secondary);
+  --text-muted: var(--color-text-muted);
+  --text-tertiary: var(--color-text-muted);
+  --text-disabled: var(--color-action-disabled-text);
+  --text-inverse: var(--color-text-inverse);
+  --text-brand: var(--color-text-primary);
+  --text-accent: var(--color-text-accent);
+  --text-botanical: var(--color-text-botanical);
+
+  --text-success: var(--color-feedback-success);
+  --text-warning: var(--color-feedback-warning);
+  --text-error: var(--color-feedback-error);
+  --text-info: var(--color-feedback-info);
+
+  --border-default: var(--color-border-default);
+  --border-subtle: var(--color-border-subtle);
+  --border-strong: var(--color-border-strong);
+  --border-focus: var(--color-border-focus);
+  --border-error: var(--color-feedback-error);
+  --border-success: var(--color-feedback-success);
+
+  --link-color: var(--color-action-primary);
+  --link-hover: #1b1210;
+}
+
+/* ============================================================
+   INVERTED EDITORIAL SECTIONS (Hero, Scan Demo, Climate, Footer)
+   Per docs/design-system.md: Do not infer a full OS dark theme;
+   use inverted tokens for dark editorial sections.
+   ============================================================ */
+.theme-inverse,
+.section-inverse {
+  /* Canonical Semantic Overrides */
+  --color-bg-page: var(--shynne-espresso);
+  --color-bg-section: #221614;
+  --color-bg-soft: #382723;
+  --color-bg-inverse: var(--shynne-ivory);
+
+  --color-surface: #362521;
+  --color-surface-warm: #432e29;
+  --color-surface-hover: #432e29;
+  --color-surface-active: #4f3731;
+  --color-surface-elevated: #432e29;
+
+  --color-text-primary: var(--shynne-ivory);
+  --color-text-secondary: var(--shynne-peach-soft);
+  --color-text-muted: #b8a6a0;
+  --color-text-inverse: var(--shynne-espresso);
+
+  --color-border-default: rgba(255, 255, 255, 0.15);
+  --color-border-subtle: rgba(255, 255, 255, 0.08);
+  --color-border-strong: rgba(255, 255, 255, 0.25);
+
+  --color-action-primary: var(--shynne-ivory);
+  --color-action-primary-hover: var(--shynne-cream);
+  --color-action-primary-text: var(--shynne-espresso);
+  --color-action-secondary: transparent;
+  --color-action-secondary-border: rgba(255, 255, 255, 0.2);
+  --color-action-secondary-hover: rgba(255, 255, 255, 0.08);
+
+  /* Shorthand & Framework Sync */
+  --bg-page: var(--color-bg-page);
+  --bg-section: var(--color-bg-section);
+  --bg-surface: var(--color-surface);
+  --bg-surface-hover: var(--color-surface-hover);
+  --bg-surface-active: var(--color-surface-active);
+
+  --foreground: var(--color-text-primary);
+  --background: var(--color-bg-page);
+
+  --text-base: var(--color-text-primary);
+  --text-primary: var(--color-text-primary);
+  --text-secondary: var(--color-text-secondary);
+  --text-muted: var(--color-text-muted);
+  --text-tertiary: var(--color-text-muted);
+  --text-inverse: var(--color-text-inverse);
+
+  --border-default: var(--color-border-default);
+  --border-subtle: var(--color-border-subtle);
+  --border-strong: var(--color-border-strong);
+}

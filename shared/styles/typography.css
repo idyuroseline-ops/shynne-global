@@ -1,0 +1,210 @@
+:root {
+  /* ============================================================
+     SHYNNE TYPOGRAPHY SYSTEM
+     Headings & Editorial: Noto Serif Georgian
+     Body & Interface: Geist
+     Technical Labels: Geist Mono / IBM Plex Mono
+     Source: docs/design-system.md Section 3
+     ============================================================ */
+
+  /* Font Families */
+  --font-serif: var(--font-serif), 'Noto Serif Georgian', Georgia, Cambria, 'Times New Roman', Times, serif;
+  --font-heading: var(--font-serif);
+  --font-display: var(--font-serif);
+
+  --font-sans: var(--font-geist-sans), 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-body: var(--font-sans);
+
+  --font-mono: var(--font-geist-mono), 'Geist Mono', 'IBM Plex Mono', Menlo, Monaco, Consolas, monospace;
+  --font-technical: var(--font-mono);
+
+  /* Font Weights */
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Line Heights */
+  --leading-hero: 0.91;
+  --leading-heading: 0.96;
+  --leading-compact: 1;
+  --leading-panel: 1.05;
+  --leading-editorial: 1.15;
+  --leading-card: 1.2;
+  --leading-tight: 1.25;
+  --leading-snug: 1.375;
+  --leading-normal: 1.5;
+  --leading-body: 1.6;
+  --leading-relaxed: 1.625;
+  --leading-loose: 2;
+
+  /* Letter Spacing (Tracking) */
+  --tracking-hero: -3px;
+  --tracking-heading: -1.8px;
+  --tracking-compact: -1.5px;
+  --tracking-panel: -1px;
+  --tracking-normal: 0;
+  --tracking-eyebrow: 1.3px;
+  --tracking-technical: 1.2px;
+  --tracking-wordmark: 3px;
+
+  /* Fluid Editorial Scale Tokens (docs/design-system.md Section 3) */
+  --type-hero: clamp(3rem, 6.1vw, 5.5rem);             /* 48px to 88px */
+  --type-heading-section: clamp(2.25rem, 4.4vw, 4rem);    /* 36px to 64px */
+  --type-heading-compact: clamp(2rem, 3.8vw, 3.5rem);     /* 32px to 56px */
+  --type-heading-ai: clamp(1.5rem, 2.5vw, 2.25rem);       /* 24px to 36px */
+  --type-editorial-statement: 1.75rem;                    /* 28px */
+  --type-card-title: 1.5rem;                              /* 24px */
+
+  /* Scale Variants (rem based) */
+  --text-2xs: 0.5625rem; /* 9px */
+  --text-xs: 0.6875rem;  /* 11px */
+  --text-sm: 0.875rem;   /* 14px */
+  --text-base: 1rem;     /* 16px */
+  --text-lg: 1.125rem;   /* 18px */
+  --text-xl: 1.25rem;    /* 20px */
+  --text-2xl: 1.5rem;    /* 24px */
+  --text-3xl: 1.75rem;   /* 28px */
+  --text-4xl: 2.25rem;   /* 36px */
+  --text-5xl: 3.5rem;    /* 56px */
+  --text-6xl: 4rem;      /* 64px */
+  --text-7xl: 5.5rem;    /* 88px */
+}
+
+/* ============================================================
+   BASE HTML TYPOGRAPHY
+   ============================================================ */
+
+body {
+  font-family: var(--font-sans);
+  color: var(--color-text-primary, var(--shynne-espresso, #2b1d1a));
+  line-height: var(--leading-body);
+  font-size: var(--text-base);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-family: var(--font-serif);
+  color: inherit;
+  text-wrap: balance;
+  margin: 0;
+}
+
+h1 {
+  font-size: var(--type-hero);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-hero);
+  letter-spacing: var(--tracking-hero);
+}
+
+h2 {
+  font-size: var(--type-heading-section);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-heading);
+}
+
+h3 {
+  font-size: var(--type-heading-compact);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-compact);
+  letter-spacing: var(--tracking-compact);
+}
+
+h4 {
+  font-size: var(--type-heading-ai);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-panel);
+  letter-spacing: var(--tracking-panel);
+}
+
+h5 {
+  font-size: var(--type-editorial-statement);
+  font-weight: var(--weight-regular);
+  line-height: var(--leading-editorial);
+}
+
+h6 {
+  font-family: var(--font-sans);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-snug);
+}
+
+p {
+  font-family: var(--font-sans);
+  color: var(--color-text-secondary, var(--shynne-brown, #6f5a54));
+  line-height: var(--leading-body);
+  margin-top: 0;
+  margin-bottom: var(--space-4, 1rem);
+}
+
+/* ============================================================
+   SCALE UTILITIES
+   ============================================================ */
+
+.text-2xs { font-size: var(--text-2xs); line-height: var(--leading-normal); }
+.text-xs { font-size: var(--text-xs); line-height: var(--leading-normal); }
+.text-sm { font-size: var(--text-sm); line-height: var(--leading-normal); }
+.text-base { font-size: var(--text-base); line-height: var(--leading-normal); }
+.text-lg { font-size: var(--text-lg); line-height: var(--leading-snug); }
+.text-xl { font-size: var(--text-xl); line-height: var(--leading-snug); }
+.text-2xl { font-size: var(--text-2xl); line-height: var(--leading-tight); }
+.text-3xl { font-size: var(--text-3xl); line-height: var(--leading-tight); }
+.text-4xl { font-size: var(--text-4xl); line-height: var(--leading-tight); }
+.text-5xl { font-size: var(--text-5xl); line-height: var(--leading-tight); }
+.text-6xl { font-size: var(--text-6xl); line-height: var(--leading-tight); }
+.text-7xl { font-size: var(--text-7xl); line-height: var(--leading-none); }
+
+/* ============================================================
+   FONT FAMILY UTILITIES
+   ============================================================ */
+
+.font-serif,
+.font-heading,
+.font-display {
+  font-family: var(--font-serif);
+}
+
+.font-sans,
+.font-body {
+  font-family: var(--font-sans);
+}
+
+.font-mono,
+.font-technical {
+  font-family: var(--font-mono);
+}
+
+/* ============================================================
+   FONT WEIGHT UTILITIES
+   ============================================================ */
+
+.font-regular { font-weight: var(--weight-regular); }
+.font-medium { font-weight: var(--weight-medium); }
+.font-semibold { font-weight: var(--weight-semibold); }
+.font-bold { font-weight: var(--weight-bold); }
+
+/* ============================================================
+   COLOR INTENT UTILITIES
+   ============================================================ */
+
+.text-default { color: var(--color-text-primary, var(--shynne-espresso, #2b1d1a)); }
+.text-primary { color: var(--color-text-primary, var(--shynne-espresso, #2b1d1a)); }
+.text-secondary { color: var(--color-text-secondary, var(--shynne-brown, #6f5a54)); }
+.text-muted { color: var(--color-text-muted, var(--shynne-brown-muted, #927d76)); }
+.text-brand { color: var(--shynne-espresso, #2b1d1a); }
+.text-accent { color: var(--shynne-peach, #e89a7f); }
+.text-botanical { color: var(--shynne-forest, #173c2e); }
+.text-citron { color: var(--shynne-citron, var(--shynne-peach, #e89a7f)); }
+.text-inverse { color: var(--color-text-inverse, var(--shynne-ivory, #fffdf9)); }
+.text-error { color: var(--color-error, #b8332c); }
+.text-success { color: var(--color-success, #173c2e); }
+.text-warning { color: var(--color-warning, #b36e18); }
+.text-info { color: var(--color-info, #2a627c); }

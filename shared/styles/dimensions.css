@@ -1,0 +1,42 @@
+:root {
+  /* ============================================================
+     SHYNNE DIMENSIONS & SPACING
+     Pure Primitives
+     Source: docs/design-system.md Section 6
+     ============================================================ */
+
+  /* Spacing Scale (4px base) */
+  --space-1: 4px;   /* usage: Micro spacing, icon offsets, fine details */
+  --space-2: 8px;   /* usage: Compact element gaps, badge padding */
+  --space-3: 12px;  /* usage: Tight component spacing, inline gaps */
+  --space-4: 16px;  /* usage: Standard component padding, list item gaps */
+  --space-5: 20px;  /* usage: Card inner padding, mobile gutters */
+  --space-6: 24px;  /* usage: Standard card padding, modal body padding */
+  --space-7: 28px;  /* usage: Elevated card padding, section sub-gaps */
+  --space-8: 32px;  /* usage: Tablet gutters, component separation */
+  --space-9: 36px;  /* usage: Scan panel padding and internal gaps */
+  --space-10: 40px; /* usage: Large component gaps, footer bottom padding */
+  --space-12: 48px; /* usage: Major composition gaps, mobile section space */
+  --space-14: 56px; /* usage: Desktop top padding, compact section space */
+  --space-16: 64px; /* usage: Shell toolbar height, section division */
+  --space-18: 72px; /* usage: Desktop side gutters, major section gaps */
+  --space-20: 80px; /* usage: Typical vertical section padding */
+  --space-24: 96px; /* usage: Maximum vertical section padding */
+
+  /* Layout Geometry */
+  --container-max: 1296px;
+  --page-gutter: clamp(20px, 5vw, 72px);
+  --section-space: clamp(56px, 6.667vw, 96px);
+
+  /* Radius Scale */
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-card: 20px;
+  --radius-lg: 24px;
+  --radius-panel: 32px;
+  --radius-feature: 48px;
+  --radius-pill: 999px;
+
+  /* Borders */
+  --border-thin: 1px;
+}
