@@ -240,10 +240,12 @@ export function AIScanPage() {
 
     return (
         <section
-            id="ai-scan"
+            id="scan"
             aria-labelledby="scan-heading"
             className="relative w-full bg-[var(--color-bg-page)] text-[var(--color-text-primary)] py-20 sm:py-28 md:py-36 px-6 sm:px-10 lg:px-16 overflow-hidden selection:bg-[var(--color-surface-note)] selection:text-[var(--color-text-primary)]"
         >
+            {/* Anchor for backward compatibility with #ai-scan */}
+            <div id="ai-scan" className="sr-only" aria-hidden="true" />
             {/* Subtle Warm Atmospheric Glow */}
             <div
                 className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[850px] h-[520px] bg-[radial-gradient(circle,rgba(246,221,215,0.4)_0%,transparent_70%)] blur-3xl pointer-events-none"

@@ -81,21 +81,6 @@ export function HomeHero() {
                         ))}
                     </div>
 
-                    {/* Right Action: Join Waitlist */}
-                    <div className="hidden sm:flex items-center">
-                        <Link
-                            href="https://forms.gle/5VJa9kdC9ZW1QJGj6"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="group inline-flex items-center gap-2.5 text-sm font-semibold text-white hover:opacity-90 transition-all py-1.5 px-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-white/50 rounded-full"
-                        >
-                            <span>Join the waitlist</span>
-                            <span className="w-7 h-7 rounded-full bg-white text-[#140e0c] flex items-center justify-center transition-transform group-hover:scale-105 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shadow-sm">
-                                <ArrowUpRight className="w-3.5 h-3.5" />
-                            </span>
-                        </Link>
-                    </div>
-
                     {/* Mobile Menu Button */}
                     <div className="flex md:hidden items-center">
                         <button
@@ -125,18 +110,6 @@ export function HomeHero() {
                                 </Link>
                             ))}
                         </div>
-                        <div className="pt-4 border-t border-white/10">
-                            <Link
-                                href="https://forms.gle/5VJa9kdC9ZW1QJGj6"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                onClick={() => setMobileMenuOpen(false)}
-                                className="w-full inline-flex items-center justify-center gap-2.5 py-3 rounded-full bg-white text-[#140e0c] text-sm font-semibold hover:bg-white/90 transition-colors"
-                            >
-                                <span>Join the waitlist</span>
-                                <ArrowUpRight className="w-4 h-4" />
-                            </Link>
-                        </div>
                     </div>
                 )}
             </header>
@@ -157,20 +130,11 @@ export function HomeHero() {
                         progress and adapt with confidence.
                     </p>
 
-                    {/* Action Buttons: High-Contrast Cinematic Styles */}
-                    <div className="flex flex-wrap items-center gap-3.5 sm:gap-4 mb-6 sm:mb-8 animate-hero-fade-up [animation-delay:660ms]">
+                    {/* Main Action Button */}
+                    <div className="flex items-center mb-6 sm:mb-8 animate-hero-fade-up [animation-delay:660ms]">
                         <Link
-                            href="https://forms.gle/5VJa9kdC9ZW1QJGj6"
-                            target="_blank"
-                            rel="noopener noreferrer"
+                            href="#scan"
                             className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-white text-[#140e0c] text-sm sm:text-[15px] font-semibold hover:bg-white/90 hover:shadow-2xl transition-all duration-200 group focus:outline-none focus-visible:ring-2 focus-visible:ring-white shadow-lg"
-                        >
-                            <span>Join the waitlist</span>
-                            <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                        </Link>
-                        <Link
-                            href="#how-it-works"
-                            className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-white/10 backdrop-blur-md border border-white/25 text-white text-sm sm:text-[15px] font-semibold hover:bg-white/20 hover:border-white/40 transition-all duration-200 group focus:outline-none focus-visible:ring-2 focus-visible:ring-white shadow-md"
                         >
                             <span>Explore the approach</span>
                             <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />

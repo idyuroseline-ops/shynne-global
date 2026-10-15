@@ -13,6 +13,10 @@
 @import "../shared/styles/button.css";
 @import "../shared/styles/input.css";
 
+html {
+  scroll-behavior: smooth;
+}
+
 :root {
   --background: var(--bg-page);
   --foreground: var(--text-primary);

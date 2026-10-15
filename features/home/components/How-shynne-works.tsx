@@ -189,10 +189,11 @@ export function HowShynneWorks() {
 
     return (
         <section
-            id="how-it-works-gallery"
+            id="how-it-works"
             aria-label="How SHYNNE Works Gallery"
             className="relative w-full bg-[var(--color-bg-page)] text-[var(--color-text-primary)]"
         >
+            <div id="how-it-works-gallery" className="sr-only" aria-hidden="true" />
             {/* ======================================================== */}
             {/* PINNED INFINITE PARALLAX GALLERY SECTION                 */}
             {/* Scroll mapping wrapper set to 220vh for 4-step sequence  */}
