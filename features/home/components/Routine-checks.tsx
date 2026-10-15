@@ -18,43 +18,28 @@ export function RoutineChecks() {
 
             <div className="max-w-[1360px] mx-auto relative z-10">
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 xl:gap-20 items-center">
-                    {/* Left Column: Editorial Narrative & Closing Statement */}
-                    <div className="lg:col-span-6 flex flex-col justify-between text-left max-w-xl mx-auto lg:mx-0">
-                        <div>
-                            {/* Eyebrow Label with terracotta bar */}
-                            <div className="inline-flex items-center gap-3 mb-4 sm:mb-6">
-                                <span
-                                    className="w-6 h-[1.5px] bg-[var(--color-action-accent)]"
-                                    aria-hidden="true"
-                                />
-                                <span className="text-[10px] sm:text-[11px] font-semibold tracking-[0.24em] uppercase text-[var(--color-text-muted)] font-mono">
-                                    Care that checks in
-                                </span>
-                            </div>
-
-                            {/* Main Editorial Headline */}
-                            <h2
-                                id="routine-heading"
-                                className="font-serif text-[40px] sm:text-5xl lg:text-[58px] font-normal leading-[1.08] tracking-[-0.02em] text-[var(--color-text-primary)]"
-                            >
-                                Your routine, in
-                                <br />
-                                one place.
-                            </h2>
-
-                            {/* Narrative Paragraph */}
-                            <p className="font-sans text-sm sm:text-base md:text-[17px] text-[var(--color-text-secondary)] leading-relaxed font-normal mt-5 sm:mt-6 mb-12 sm:mb-16 lg:mb-24">
-                                Track what you use, how often you use it and what you notice along
-                                the way. Get gentle routine reminders, timely refill prompts and
-                                encouraging messages to help you stay consistent, without the
-                                pressure.
-                            </p>
-                        </div>
-
-                        {/* Botanical Summary Statement */}
-                        <p className="font-serif text-xl sm:text-2xl font-normal leading-snug text-[var(--color-text-botanical)] max-w-md m-0">
+                    {/* Left Column: Editorial Narrative */}
+                    <div className="lg:col-span-6 flex flex-col justify-center text-left max-w-xl mx-auto lg:mx-0">
+                        {/* Botanical Eyebrow Statement */}
+                        <p className="font-sans text-xs font-semibold tracking-[0.15em] uppercase text-[var(--color-text-botanical)] mb-8 sm:mb-10">
                             Know what you have. Get a reminder before you run out. Plan your next
                             purchase.
+                        </p>
+
+                        {/* Main Editorial Headline */}
+                        <h2
+                            id="routine-heading"
+                            className="text-[var(--color-text-primary)]"
+                        >
+                            Your routine, in one place.
+                        </h2>
+
+                        {/* Narrative Paragraph */}
+                        <p className="font-sans text-base text-[var(--color-text-secondary)] leading-relaxed font-normal mt-5 sm:mt-6 m-0">
+                            Track what you use, how often you use it and what you notice along
+                            the way. Get gentle routine reminders, timely refill prompts and
+                            encouraging messages to help you stay consistent, without the
+                            pressure.
                         </p>
                     </div>
 

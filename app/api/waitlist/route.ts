@@ -7,7 +7,7 @@ const resend = resendApiKey ? new Resend(resendApiKey) : null;
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { name, email, whatsapp, area, concern, referralCode } = body;
+    const { name, email, whatsapp, area, concern, age, location, feature, referralCode } = body;
 
     if (!email || typeof email !== "string" || !email.includes("@")) {
       return NextResponse.json(
@@ -60,9 +60,10 @@ export async function POST(request: Request) {
             <h2>New SHYNNE Waitlist Signup</h2>
             <p><strong>Name:</strong> ${name || "N/A"}</p>
             <p><strong>Email:</strong> ${email}</p>
+            <p><strong>Age:</strong> ${age || "N/A"}</p>
+            <p><strong>Location:</strong> ${location || area || "N/A"}</p>
+            <p><strong>Feature Anticipated:</strong> ${feature || concern || "N/A"}</p>
             <p><strong>WhatsApp:</strong> ${whatsapp || "N/A"}</p>
-            <p><strong>Area/City:</strong> ${area || "N/A"}</p>
-            <p><strong>Primary Concern:</strong> ${concern || "N/A"}</p>
             <p><strong>Referral Code:</strong> ${ref}</p>
             <p><strong>Submitted At:</strong> ${new Date().toISOString()}</p>
           </div>
@@ -70,6 +71,28 @@ export async function POST(request: Request) {
       });
     } else {
       console.log(`[WAITLIST_SIMULATION] Saved lead: ${email} (${name || "no name"})`);
+    }
+
+    // Forward lead data to Google Sheets
+    const sheetsWebhookUrl =
+      process.env.GOOGLE_SHEETS_WEBHOOK_URL ||
+      "https://script.google.com/macros/s/AKfycbwhvrWFOeGI0KcfR1GxOJe1g0xun5t73aFsWxW5axhkgdnoAmr4sWdPacNcBpIZdAEu/exec";
+
+    try {
+      await fetch(sheetsWebhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name || "",
+          email,
+          age: age || "",
+          location: location || area || "",
+          feature: feature || concern || "",
+          source: body.source || "Community WhatsApp Form",
+        }),
+      });
+    } catch (sheetErr) {
+      console.error("[GOOGLE_SHEETS_WEBHOOK_ERROR]", sheetErr);
     }
 
     return NextResponse.json({

@@ -43,3 +43,5 @@ next-env.d.ts
 # docs / animation notes
 /animations-docs/
 
+# archive
+/archive/

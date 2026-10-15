@@ -265,12 +265,12 @@ export function AIScanPage() {
 
                     <h2
                         id="scan-heading"
-                        className="font-serif text-[38px] sm:text-5xl lg:text-[58px] font-normal leading-[1.08] tracking-[-0.025em] text-[var(--color-text-primary)] mb-5"
+                        className="text-[var(--color-text-primary)] mb-5"
                     >
                         A camera-first AI face scan designed for clarity, not questions.
                     </h2>
 
-                    <p className="font-sans text-sm sm:text-base text-[var(--color-text-secondary)] leading-relaxed max-w-2xl font-normal">
+                    <p className="font-sans text-base text-[var(--color-text-secondary)] leading-relaxed max-w-2xl font-normal m-0">
                         SHYNNE bypasses 40-minute forms with a 30-second bio-digital camera scan. All skin
                         types, zero guesswork, real-time ingredient guidance and a calmer routine after.
                     </p>

@@ -1,31 +1,33 @@
 import {
     HomeHero,
-    SecondPage,
+    WhatWorks,
     HowShynneWorks,
-    AttentionPage,
+    SkinManifesto,
+    WatchYourChanges,
     RoutineChecks,
-    ClimatePage,
-    OfferingPage,
+    Climate,
+    SkinGrowth,
     AIScanPage,
     CommunityPage,
     RewardsPage,
-    FooterPage,
 } from "../components";
+import { Footer } from "@/shared/components/layout";
 
 export function HomePage() {
     return (
         <div className="flex flex-col min-h-screen bg-[var(--color-bg-page)] font-sans">
             <HomeHero />
-            <SecondPage />
+            <WhatWorks />
+            <SkinManifesto />
             <HowShynneWorks />
-            <AttentionPage />
+            <WatchYourChanges />
             <RoutineChecks />
-            <ClimatePage />
-            <OfferingPage />
+            <Climate />
+            <SkinGrowth />
             <AIScanPage />
             <CommunityPage />
-            <RewardsPage />
-            <FooterPage />
+            {/* <RewardsPage /> */}
+            <Footer />
         </div>
     );
 }

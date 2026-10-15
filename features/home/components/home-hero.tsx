@@ -35,13 +35,13 @@ export function HomeHero() {
 
                 {/* Cinematic Gradient Scrim: Darkened on the left for crisp text legibility */}
                 <div
-                    className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 via-48% to-black/30 pointer-events-none"
+                    className="absolute inset-0 bg-gradient-to-r from-black/50 via-black/25 via-50% to-transparent pointer-events-none"
                     aria-hidden="true"
                 />
 
                 {/* Vertical Vignette & Bottom Blend to Section Background */}
                 <div
-                    className="absolute inset-0 bg-gradient-to-t from-[#140e0c]/90 via-transparent via-50% to-black/40 pointer-events-none"
+                    className="absolute inset-0 bg-gradient-to-t from-[#140e0c]/80 via-transparent via-50% to-black/10 pointer-events-none"
                     aria-hidden="true"
                 />
 
@@ -143,34 +143,16 @@ export function HomeHero() {
 
             {/* Main Hero Content: Left-Aligned Editorial Composition */}
             <div className="relative z-10 flex-1 max-w-[1400px] w-full mx-auto px-6 sm:px-10 lg:px-16 flex flex-col justify-center py-12 sm:py-16 md:py-20">
-                <div className="max-w-[620px] text-left">
-                    {/* Eyebrow Label with expanding terracotta bar */}
-                    <div className="inline-flex items-center gap-3 mb-5 sm:mb-6 animate-hero-fade-up [animation-delay:100ms]">
-                        <span
-                            className="w-8 h-[1.5px] bg-[var(--color-action-accent)] origin-left animate-hero-bar-expand"
-                            aria-hidden="true"
-                        />
-                        <span className="text-[10px] sm:text-[11.5px] font-semibold tracking-[0.26em] uppercase text-white/75 font-mono">
-                            Skincare, with context
-                        </span>
-                    </div>
+                <div className="max-w-[800px] text-left">
 
-                    {/* Primary Editorial Headline: Masked Staggered Line Reveal */}
-                    <h1 className="font-serif text-[44px] sm:text-6xl md:text-[68px] lg:text-[78px] font-normal text-white tracking-[-0.03em] leading-[1.05]">
-                        <span className="block overflow-hidden pb-1">
-                            <span className="block animate-hero-line-up [animation-delay:200ms] will-change-transform">
-                                Know your skin.
-                            </span>
-                        </span>
-                        <span className="block overflow-hidden pb-2">
-                            <span className="block animate-hero-line-up [animation-delay:380ms] will-change-transform">
-                                See what <span className="italic font-light text-[var(--color-glow-hero-cream)]">works</span>.
-                            </span>
-                        </span>
+                    {/* Primary Editorial Headline */}
+                    {/* The max-w-[800px] class controls the width to force a clean text wrap. Adjust this value to change where the line breaks. */}
+                    <h1 className="text-white max-w-[800px] mb-10 animate-hero-fade-up [animation-delay:200ms]">
+                        Know your skin. See what <span className="italic font-light text-[var(--color-glow-hero-cream)]">works.</span>
                     </h1>
 
                     {/* Value Proposition Description */}
-                    <p className="font-sans text-sm sm:text-base md:text-lg text-white/85 leading-relaxed font-normal mt-5 mb-8 sm:mb-10 max-w-lg animate-hero-fade-up [animation-delay:520ms]">
+                    <p className="font-sans text-base text-inverse leading-relaxed font-normal pb-2 sm:pb-4 max-w-lg animate-hero-fade-up [animation-delay:520ms]">
                         Personalised guidance that helps you build your routine, follow your skin&apos;s
                         progress and adapt with confidence.
                     </p>

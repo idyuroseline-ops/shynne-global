@@ -1,13 +1,13 @@
 export * from "./home-hero";
-export * from "./2nd-page";
+export * from "./what-works";
 export * from "./How-shynne-works";
-export * from "./Attention-page";
+export * from "./SkinManifesto";
+export * from "./watch-your-changes";
 export * from "./Routine-checks";
-export * from "./climate-page";
-export * from "./offering-page";
+export * from "./climate";
+export * from "./skin-growth";
 export * from "./AI-scan-page";
 export * from "./community-page";
 export * from "./rewards-page";
-export * from "./footer-page";
 
 
