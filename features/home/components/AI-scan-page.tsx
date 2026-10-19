@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Camera, ChevronRight, RefreshCw, AlertCircle, Sparkles, ArrowRight, ShieldCheck, Droplets, Sun, Moon, Info } from 'lucide-react';
+import { Camera, ChevronRight, RefreshCw, AlertCircle, Sparkles, ArrowRight, ShieldCheck, Droplets, Sun, Moon, Info, MapPin } from 'lucide-react';
 
 type FlowStage = 'ready' | 'scanning_front' | 'scanning_left' | 'scanning_right' | 'analyzing' | 'results';
 
@@ -10,6 +10,47 @@ interface SkincareIngredient {
     role: string;
     whyForYou: string;
     targetArea: string;
+}
+
+export interface ScanAnalysisResult {
+    confidenceScore?: string;
+    skinType?: {
+        friendlyName?: string;
+        simpleSummary?: string;
+        textureNotes?: string;
+        baumannCode?: string;
+        fitzpatrick?: string;
+    };
+    barrierAnalysis?: {
+        score?: number;
+        summary?: string;
+    };
+    observations?: Array<{
+        label: string;
+        value: string;
+        detail: string;
+    }>;
+    ingredients?: Array<{
+        name: string;
+        targetArea: string;
+        whyForYou: string;
+        role?: string;
+    }>;
+    routine?: {
+        morning?: Array<{
+            step: string;
+            ingredient?: string;
+            name?: string;
+            purpose: string;
+        }>;
+        evening?: Array<{
+            step: string;
+            ingredient?: string;
+            name?: string;
+            purpose: string;
+        }>;
+    };
+    climateAdaptation?: string;
 }
 
 const INGREDIENTS_EXPLAINED: SkincareIngredient[] = [
@@ -65,26 +106,100 @@ export function AIScanPage() {
     });
     const [analyzingProgress, setAnalyzingProgress] = useState(0);
 
+    const [capturedSnapshots, setCapturedSnapshots] = useState<{
+        front: string | null;
+        left: string | null;
+        right: string | null;
+    }>({ front: null, left: null, right: null });
+
+    const [scanResult, setScanResult] = useState<ScanAnalysisResult | null>(null);
+    const [climateData, setClimateData] = useState<{
+        city: string;
+        country: string;
+        location: string;
+        temp: string;
+        humidity: string;
+        zone: string;
+        skinGuidance?: string;
+    } | null>(null);
+    const [climateLoading, setClimateLoading] = useState(true);
+
     const videoRef = useRef<HTMLVideoElement>(null);
     const streamRef = useRef<MediaStream | null>(null);
+    const latestSnapshotsRef = useRef<{
+        front: string | null;
+        left: string | null;
+        right: string | null;
+    }>({ front: null, left: null, right: null });
 
-    // Capture the user's actual photo from the live video stream via HTML5 Canvas
-    const captureUserSnapshot = useCallback(() => {
+    // Automatic Location & Real-Time Climate Detection
+    useEffect(() => {
+        let isMounted = true;
+        const detectClimate = async () => {
+            try {
+                const tz = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions().timeZone : '';
+                let query = tz ? `?tz=${encodeURIComponent(tz)}` : '';
+
+                // If geolocation is available and fast, attempt to get exact coords
+                if (typeof window !== 'undefined' && 'geolocation' in navigator) {
+                    navigator.geolocation.getCurrentPosition(
+                        async (pos) => {
+                            if (!isMounted) return;
+                            try {
+                                const geoQuery = `?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&tz=${encodeURIComponent(tz)}`;
+                                const res = await fetch(`/api/climate${geoQuery}`);
+                                const json = await res.json();
+                                if (json?.data && isMounted) {
+                                    setClimateData(json.data);
+                                    setClimateLoading(false);
+                                }
+                            } catch {
+                                // silent fallback to standard response
+                            }
+                        },
+                        () => {
+                            // Geolocation denied or unavailable - silent fallback to IP/timezone
+                        },
+                        { timeout: 3000, maximumAge: 300000 }
+                    );
+                }
+
+                const res = await fetch(`/api/climate${query}`);
+                const json = await res.json();
+                if (json?.data && isMounted) {
+                    setClimateData(json.data);
+                }
+            } catch (err) {
+                console.error('Failed to detect climate:', err);
+            } finally {
+                if (isMounted) setClimateLoading(false);
+            }
+        };
+
+        detectClimate();
+        return () => {
+            isMounted = false;
+        };
+    }, []);
+
+    // In-memory HTML5 Canvas micro-compression: scales to 640x480 at 0.80 JPEG quality
+    // Keeps payload ~60KB per image for fast, reliable inference on OpenRouter free tier
+    const captureCompressedSnapshot = useCallback(() => {
         if (videoRef.current) {
             const video = videoRef.current;
             if (video.videoWidth > 0 && video.videoHeight > 0) {
                 const canvas = document.createElement('canvas');
-                canvas.width = video.videoWidth;
-                canvas.height = video.videoHeight;
+                const targetWidth = 640;
+                const targetHeight = Math.round((video.videoHeight / video.videoWidth) * targetWidth) || 480;
+                canvas.width = targetWidth;
+                canvas.height = targetHeight;
                 const ctx = canvas.getContext('2d');
                 if (ctx) {
                     // Mirror horizontally to match what the user saw in their front-facing camera
                     ctx.translate(canvas.width, 0);
                     ctx.scale(-1, 1);
-                    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                    const dataUrl = canvas.toDataURL('image/jpeg', 0.95);
-                    setUserSnapshot(dataUrl);
-                    return dataUrl;
+                    ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
+                    return canvas.toDataURL('image/jpeg', 0.8);
                 }
             }
         }
@@ -155,7 +270,12 @@ export function AIScanPage() {
             timer = setTimeout(() => {
                 setGuidancePrompt('Hold still…');
                 timer = setTimeout(() => {
-                    captureUserSnapshot();
+                    const snap = captureCompressedSnapshot();
+                    if (snap) {
+                        setUserSnapshot(snap);
+                        latestSnapshotsRef.current.front = snap;
+                        setCapturedSnapshots((prev) => ({ ...prev, front: snap }));
+                    }
                     setCapturedAngles((prev) => ({ ...prev, front: true }));
                     setFlowStage('scanning_left');
                 }, 1600);
@@ -165,6 +285,11 @@ export function AIScanPage() {
             timer = setTimeout(() => {
                 setGuidancePrompt('Hold still…');
                 timer = setTimeout(() => {
+                    const snap = captureCompressedSnapshot();
+                    if (snap) {
+                        latestSnapshotsRef.current.left = snap;
+                        setCapturedSnapshots((prev) => ({ ...prev, left: snap }));
+                    }
                     setCapturedAngles((prev) => ({ ...prev, left: true }));
                     setFlowStage('scanning_right');
                 }, 1600);
@@ -174,8 +299,11 @@ export function AIScanPage() {
             timer = setTimeout(() => {
                 setGuidancePrompt('Hold still…');
                 timer = setTimeout(() => {
-                    // Capture final high-res snapshot of user before stopping camera
-                    captureUserSnapshot();
+                    const snap = captureCompressedSnapshot();
+                    if (snap) {
+                        latestSnapshotsRef.current.right = snap;
+                        setCapturedSnapshots((prev) => ({ ...prev, right: snap }));
+                    }
                     setCapturedAngles((prev) => ({ ...prev, right: true }));
                     stopCamera();
                     setFlowStage('analyzing');
@@ -184,7 +312,7 @@ export function AIScanPage() {
         }
 
         return () => clearTimeout(timer);
-    }, [flowStage, stopCamera, captureUserSnapshot]);
+    }, [flowStage, stopCamera, captureCompressedSnapshot]);
 
     // Send multi-angle scan data to analysis engine
     useEffect(() => {
@@ -196,20 +324,37 @@ export function AIScanPage() {
                     if (prev >= 90) {
                         return prev;
                     }
-                    return prev + 15;
+                    return prev + 12;
                 });
-            }, 300);
+            }, 350);
+
+            const imagesToSend = {
+                front: latestSnapshotsRef.current.front || userSnapshot,
+                left: latestSnapshotsRef.current.left,
+                right: latestSnapshotsRef.current.right,
+            };
 
             fetch('/api/scan-analysis', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    climate: { temp: '29°C', humidity: '78%', zone: 'Coastal Air' },
+                    images: imagesToSend,
+                    climate: climateData
+                        ? {
+                              temp: climateData.temp,
+                              humidity: climateData.humidity,
+                              zone: climateData.zone,
+                              location: climateData.location,
+                          }
+                        : { temp: '29°C', humidity: '78%', zone: 'Coastal Air' },
                     metrics: { lighting: '540 LUX', distance: '35cm', stability: '99.4%' },
                 }),
             })
                 .then((res) => res.json())
-                .then(() => {
+                .then((json) => {
+                    if (json?.data) {
+                        setScanResult(json.data);
+                    }
                     clearInterval(interval);
                     setAnalyzingProgress(100);
                     setTimeout(() => {
@@ -227,13 +372,16 @@ export function AIScanPage() {
 
             return () => clearInterval(interval);
         }
-    }, [flowStage]);
+    }, [flowStage, userSnapshot]);
 
     // Reset scan flow back to beginning
     const resetScan = () => {
         stopCamera();
         setUserSnapshot(null);
+        latestSnapshotsRef.current = { front: null, left: null, right: null };
+        setCapturedSnapshots({ front: null, left: null, right: null });
         setCapturedAngles({ front: false, left: false, right: false });
+        setScanResult(null);
         setAnalyzingProgress(0);
         setFlowStage('ready');
     };
@@ -242,7 +390,7 @@ export function AIScanPage() {
         <section
             id="scan"
             aria-labelledby="scan-heading"
-            className="relative w-full bg-[var(--color-bg-page)] text-[var(--color-text-primary)] py-20 sm:py-28 md:py-36 px-6 sm:px-10 lg:px-16 overflow-hidden selection:bg-[var(--color-surface-note)] selection:text-[var(--color-text-primary)]"
+            className="relative w-full bg-[var(--color-bg-page)] text-[var(--color-text-primary)] py-16 sm:py-24 md:py-32 px-4 sm:px-8 lg:px-16 overflow-hidden selection:bg-[var(--color-surface-note)] selection:text-[var(--color-text-primary)]"
         >
             {/* Anchor for backward compatibility with #ai-scan */}
             <div id="ai-scan" className="sr-only" aria-hidden="true" />
@@ -282,19 +430,25 @@ export function AIScanPage() {
                 <div className="w-full flex flex-col items-center">
                     <div className="w-full bg-[#fcf9f6] rounded-[28px] sm:rounded-[40px] border border-[#e8dcd2] shadow-[0_20px_50px_rgba(43,29,26,0.06)] overflow-hidden">
                         {/* Browser Window Header */}
-                        <div className="w-full bg-[#f4ece5] px-5 sm:px-8 py-3.5 flex items-center justify-between border-b border-[#e8dcd2]">
-                            <div className="flex items-center gap-2">
-                                <span className="w-3 h-3 rounded-full bg-[#f28e82]" />
-                                <span className="w-3 h-3 rounded-full bg-[#fdd663]" />
-                                <span className="w-3 h-3 rounded-full bg-[#81c995]" />
+                        <div className="w-full bg-[#f4ece5] px-3.5 sm:px-8 py-3 flex items-center justify-between border-b border-[#e8dcd2]">
+                            <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+                                <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#f28e82]" />
+                                <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#fdd663]" />
+                                <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-[#81c995]" />
                             </div>
 
-                            <span className="font-mono text-[10px] sm:text-[11px] text-[var(--color-text-muted)] tracking-wider uppercase">
-                                shynne://camera-scan.ai &middot; bio-digital skin analysis
+                            <span className="font-mono text-[10px] sm:text-[11px] text-[var(--color-text-muted)] tracking-wider uppercase font-semibold truncate px-2 text-center">
+                                SHYNNE SCAN
                             </span>
 
-                            <div className="flex items-center gap-2">
-                                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-mono bg-white border border-[#e8dcd2] text-[var(--color-text-primary)]">
+                            <div className="flex items-center gap-2 flex-shrink-0">
+                                {climateData?.location && (
+                                    <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[9px] font-mono bg-white/70 border border-[#e8dcd2] text-[var(--color-text-muted)] truncate max-w-[170px]">
+                                        <MapPin className="w-2.5 h-2.5 text-[var(--color-action-accent)] flex-shrink-0" />
+                                        <span className="truncate">{climateData.city || climateData.location} ({climateData.temp})</span>
+                                    </span>
+                                )}
+                                <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[9px] sm:text-[10px] font-mono bg-white border border-[#e8dcd2] text-[var(--color-text-primary)] whitespace-nowrap">
                                     <span
                                         className={`w-1.5 h-1.5 rounded-full ${
                                             cameraActive || userSnapshot ? 'bg-[var(--color-action-accent)] animate-pulse' : 'bg-amber-500'
@@ -306,7 +460,7 @@ export function AIScanPage() {
                         </div>
 
                         {/* Dual-Column Viewport: Left Viewfinder, Right Skincare Control Panel */}
-                        <div className="p-5 sm:p-8 md:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+                        <div className="p-4 sm:p-7 md:p-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
                             {/* LEFT: Viewfinder / Video Feed */}
                             <div className="lg:col-span-7 relative w-full aspect-[4/3] sm:aspect-[16/11] rounded-[24px] sm:rounded-[30px] overflow-hidden bg-[#181312] shadow-inner border border-[#d6c5bb] flex items-center justify-center">
                                 {/* 1. Video element: ALWAYS mounted so videoRef is never null */}
@@ -514,8 +668,22 @@ export function AIScanPage() {
                                             remains live so you can follow the three gentle angles.
                                         </p>
 
-                                        {/* Soft Blush Pills */}
+                                        {/* Soft Blush Telemetry & Climate Pills */}
                                         <div className="space-y-2.5 mb-6">
+                                            {/* Automatic Real-Time Climate Detection Pill */}
+                                            <div className="w-full flex items-center justify-between px-4 py-3 rounded-[16px] bg-[#f8ddd6] text-xs">
+                                                <span className="font-mono text-[9.5px] font-semibold tracking-wider uppercase text-[var(--color-espresso)]/80 flex items-center gap-1.5">
+                                                    <MapPin className="w-3 h-3 text-[var(--color-action-accent)] flex-shrink-0" />
+                                                    Local Climate
+                                                </span>
+                                                <span className="font-sans font-medium text-[var(--color-espresso)] text-right truncate pl-2">
+                                                    {climateLoading
+                                                        ? 'Detecting local air…'
+                                                        : climateData
+                                                        ? `${climateData.location} · ${climateData.temp} · ${climateData.humidity}`
+                                                        : 'West Africa · 29°C · 78%'}
+                                                </span>
+                                            </div>
                                             <div className="w-full flex items-center justify-between px-4 py-3 rounded-[16px] bg-[#f8ddd6] text-xs">
                                                 <span className="font-mono text-[9.5px] font-semibold tracking-wider uppercase text-[var(--color-espresso)]/80">
                                                     Lighting
@@ -541,6 +709,17 @@ export function AIScanPage() {
                                                 </span>
                                             </div>
                                         </div>
+
+                                        {climateData?.zone && (
+                                            <div className="p-3.5 rounded-[16px] bg-[#f6eee7] border border-[#ecdcd3] mb-6 text-left">
+                                                <p className="text-[11.5px] font-sans text-[var(--color-text-secondary)] leading-relaxed m-0">
+                                                    <span className="font-semibold text-[var(--color-text-primary)]">
+                                                        {climateData.zone}:{' '}
+                                                    </span>
+                                                    {climateData.skinGuidance}
+                                                </p>
+                                            </div>
+                                        )}
 
                                         <div className="p-3.5 rounded-[16px] bg-[#f6eee7] border border-[#ecdcd3] mb-6">
                                             <p className="text-[11.5px] font-sans text-[var(--color-text-secondary)] leading-relaxed m-0">
@@ -570,13 +749,15 @@ export function AIScanPage() {
                                 ) : (
                                     /* RESULTS STATE: Clear, Plain-English, Educational Ingredients Breakdown */
                                     <div>
-                                        <div className="flex items-center justify-between mb-2">
-                                            <span className="font-mono text-[10px] font-semibold tracking-[0.2em] uppercase text-[var(--color-action-accent)]">
-                                                Analysis Verified &middot; Coastal Profile
+                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-2.5">
+                                            <span className="font-mono text-[10px] sm:text-[10.5px] font-semibold tracking-[0.14em] uppercase text-[var(--color-action-accent)] text-left">
+                                                {scanResult?.skinType?.simpleSummary
+                                                    ? `Your Scan · ${scanResult.skinType.simpleSummary}`
+                                                    : 'Your Scan · Personalized Skin Snapshot'}
                                             </span>
 
                                             {/* Sub-tabs between Ingredients and Full Routine */}
-                                            <div className="inline-flex p-1 rounded-full bg-[#f4ece5] text-[10.5px] font-mono">
+                                            <div className="inline-flex p-1 rounded-full bg-[#f4ece5] text-[10px] sm:text-[10.5px] font-mono self-start sm:self-auto">
                                                 <button
                                                     type="button"
                                                     onClick={() => setResultsTab('ingredients')}
@@ -607,22 +788,59 @@ export function AIScanPage() {
                                         </h3>
 
                                         {/* Plain-English Skin Diagnosis Card */}
-                                        <div className="p-3.5 rounded-[18px] bg-[#f5ede5] border border-[#e8dcd2] mb-4 text-left">
-                                            <div className="flex items-center gap-2 mb-1">
-                                                <span className="w-2 h-2 rounded-full bg-[var(--color-action-accent)]" />
-                                                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[var(--color-espresso)]">
-                                                    Profile: Combination Skin (Dehydrated Cheeks)
-                                                </span>
+                                        <div className="p-3.5 rounded-[18px] bg-[#f5ede5] border border-[#e8dcd2] mb-3 text-left">
+                                            <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-1.5 mb-1.5">
+                                                <div className="flex items-center gap-2 min-w-0">
+                                                    <span className="w-2 h-2 rounded-full bg-[var(--color-action-accent)] flex-shrink-0" />
+                                                    <span className="font-mono text-[10.5px] sm:text-[11px] font-bold uppercase tracking-wide text-[var(--color-espresso)] break-words">
+                                                        Profile: {scanResult?.skinType?.friendlyName || 'Oily T-Zone with Breakouts & Sensitive Cheeks'}
+                                                    </span>
+                                                </div>
+                                                {scanResult?.confidenceScore && (
+                                                    <span className="font-mono text-[9.5px] text-[var(--color-espresso)]/75 bg-white/80 px-2.5 py-0.5 rounded-full font-medium flex-shrink-0">
+                                                        {scanResult.confidenceScore} Match
+                                                    </span>
+                                                )}
                                             </div>
-                                            <p className="font-sans text-xs text-[var(--color-text-secondary)] leading-relaxed m-0">
-                                                Your barrier is <strong>78% healthy</strong>, but humidity and heat are causing surface water to evaporate from your cheeks while your T-zone produces a mild protective oil sheen.
+                                            <p className="font-sans text-xs text-[var(--color-text-secondary)] leading-relaxed m-0 mb-1.5">
+                                                {scanResult?.barrierAnalysis?.summary ||
+                                                    'Your skin is producing extra oil across your forehead and nose, while your cheeks have active breakouts and texture bumps. You need soothing, pore-clearing care that hydrates without feeling heavy or greasy.'}
                                             </p>
+                                            {scanResult?.skinType?.textureNotes && (
+                                                <div className="pt-1.5 border-t border-[#e2d2c6] text-[11px] font-sans text-[var(--color-espresso)] flex items-start gap-1.5">
+                                                    <span className="font-semibold text-[var(--color-action-accent)] flex-shrink-0">Texture &amp; Breakouts:</span>
+                                                    <span>{scanResult.skinType.textureNotes}</span>
+                                                </div>
+                                            )}
                                         </div>
+
+                                        {/* Climate Sync Badge */}
+                                        {scanResult?.climateAdaptation && (
+                                            <div className="mb-4 px-3.5 py-2.5 rounded-[16px] bg-[#fdf5f0] border border-[#ecdcd3] text-left">
+                                                <div className="flex items-center justify-between mb-1">
+                                                    <span className="font-mono text-[9px] font-bold uppercase tracking-wider text-[var(--color-action-accent)] flex items-center gap-1.5">
+                                                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-action-accent)] animate-pulse" />
+                                                        Climate Synchronized
+                                                    </span>
+                                                    {climateData?.location && (
+                                                        <span className="font-mono text-[9px] text-[var(--color-espresso)]/65 truncate max-w-[180px]">
+                                                            {climateData.location} · {climateData.temp}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <p className="font-sans text-[11px] text-[var(--color-espresso)]/85 leading-snug m-0">
+                                                    {scanResult.climateAdaptation}
+                                                </p>
+                                            </div>
+                                        )}
 
                                         {resultsTab === 'ingredients' ? (
                                             /* 1. INGREDIENTS TAB: Explains WHY each ingredient works for YOUR skin */
                                             <div className="space-y-2 mb-5 max-h-[310px] overflow-y-auto pr-1">
-                                                {INGREDIENTS_EXPLAINED.map((item, idx) => (
+                                                {(scanResult?.ingredients && scanResult.ingredients.length > 0
+                                                    ? scanResult.ingredients
+                                                    : INGREDIENTS_EXPLAINED
+                                                ).map((item, idx) => (
                                                     <div
                                                         key={idx}
                                                         className="p-3 rounded-[16px] bg-[#f8ddd6] text-left transition-all hover:bg-[#f5d2c8]"
@@ -651,10 +869,20 @@ export function AIScanPage() {
                                                         <span>Morning: Quench &amp; Shield</span>
                                                     </div>
                                                     <ol className="font-sans text-xs space-y-1.5 pl-4 list-decimal text-[var(--color-text-secondary)]">
-                                                        <li><strong>Gentle Milky Cleanser</strong> &ndash; Cleanse without stripping moisture.</li>
-                                                        <li><strong>Hyaluronic Acid (2%)</strong> &ndash; Plump dry cheek zones with water.</li>
-                                                        <li><strong>Niacinamide (3%)</strong> &ndash; Keep forehead oil balanced all day.</li>
-                                                        <li><strong>Mineral SPF 50+</strong> &ndash; Essential sun shield against dark spots.</li>
+                                                        {scanResult?.routine?.morning && scanResult.routine.morning.length > 0 ? (
+                                                            scanResult.routine.morning.map((stepItem, idx) => (
+                                                                <li key={idx}>
+                                                                    <strong>{stepItem.name || stepItem.ingredient || stepItem.step}</strong> &ndash; {stepItem.purpose}
+                                                                </li>
+                                                            ))
+                                                        ) : (
+                                                            <>
+                                                                <li><strong>Gentle Milky Cleanser</strong> &ndash; Cleanse without stripping moisture.</li>
+                                                                <li><strong>Hyaluronic Acid (2%)</strong> &ndash; Plump dry cheek zones with water.</li>
+                                                                <li><strong>Niacinamide (3%)</strong> &ndash; Keep forehead oil balanced all day.</li>
+                                                                <li><strong>Mineral SPF 50+</strong> &ndash; Essential sun shield against dark spots.</li>
+                                                            </>
+                                                        )}
                                                     </ol>
                                                 </div>
 
@@ -665,9 +893,19 @@ export function AIScanPage() {
                                                         <span>Evening: Repair &amp; Seal</span>
                                                     </div>
                                                     <ol className="font-sans text-xs space-y-1.5 pl-4 list-decimal text-[var(--color-text-secondary)]">
-                                                        <li><strong>Squalane Oil Cleanser</strong> &ndash; Gently dissolve SPF and pollution.</li>
-                                                        <li><strong>Ceramide Cream</strong> &ndash; Rebuild the skin barrier while you sleep.</li>
-                                                        <li><strong>Centella Asiatica (Cica)</strong> &ndash; Calm any redness or irritation.</li>
+                                                        {scanResult?.routine?.evening && scanResult.routine.evening.length > 0 ? (
+                                                            scanResult.routine.evening.map((stepItem, idx) => (
+                                                                <li key={idx}>
+                                                                    <strong>{stepItem.name || stepItem.ingredient || stepItem.step}</strong> &ndash; {stepItem.purpose}
+                                                                </li>
+                                                            ))
+                                                        ) : (
+                                                            <>
+                                                                <li><strong>Squalane Oil Cleanser</strong> &ndash; Gently dissolve SPF and pollution.</li>
+                                                                <li><strong>Ceramide Cream</strong> &ndash; Rebuild the skin barrier while you sleep.</li>
+                                                                <li><strong>Centella Asiatica (Cica)</strong> &ndash; Calm any redness or irritation.</li>
+                                                            </>
+                                                        )}
                                                     </ol>
                                                 </div>
                                             </div>
@@ -692,28 +930,17 @@ export function AIScanPage() {
                                                 <span>Retake Scan</span>
                                             </button>
                                         </div>
+
+                                        {/* Gentle, Plain-English Disclaimer Directly Under Results */}
+                                        <div className="mt-4 p-3.5 rounded-[16px] bg-[#f7ede6] border border-[#ebd8ce] flex items-start gap-2.5 text-left">
+                                            <AlertCircle className="w-4 h-4 text-[var(--color-action-accent)] flex-shrink-0 mt-0.5" />
+                                            <p className="font-sans text-[11.5px] text-[var(--color-text-secondary)] leading-relaxed m-0">
+                                                <strong className="text-[var(--color-text-primary)] font-medium">Friendly Note: </strong>
+                                                We are still in our testing phase. While SHYNNE provides personalized skin results and recommendations based on what it sees, we always encourage you to confirm your findings with a licensed esthetician or dermatologist before starting intensive treatments.
+                                            </p>
+                                        </div>
                                     </div>
                                 )}
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* CLINICAL ESTHETICIAN ADVISORY & WARNING NOTICE */}
-                    <div className="mt-12 sm:mt-14 w-full max-w-4xl mx-auto">
-                        <div className="p-4 sm:p-5 rounded-[22px] bg-[#fcf5ef] border border-[#e8d5cb] shadow-sm flex items-start gap-4 text-left">
-                            <div className="w-8 h-8 rounded-full bg-[#f6ded7] flex items-center justify-center text-[var(--color-action-accent)] flex-shrink-0 mt-0.5">
-                                <AlertCircle className="w-4 h-4" />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                                <span className="font-mono text-[9.5px] font-semibold tracking-[0.2em] uppercase text-[var(--color-text-muted)] block mb-1">
-                                    Clinical Advisory &middot; Active Building Phase
-                                </span>
-                                <p className="font-sans text-xs text-[var(--color-text-secondary)] leading-relaxed m-0 font-normal">
-                                    The SHYNNE AI scan is currently in clinical validation. While our proprietary
-                                    bio-digital model delivers high-accuracy observational analysis and ingredient
-                                    matching, we encourage users to always verify findings with a licensed
-                                    esthetician or dermatologist before initiating intensive treatments.
-                                </p>
                             </div>
                         </div>
                     </div>
