@@ -126,6 +126,7 @@ export function AIScanPage() {
 
     const videoRef = useRef<HTMLVideoElement>(null);
     const streamRef = useRef<MediaStream | null>(null);
+    const viewfinderRef = useRef<HTMLDivElement>(null);
     const latestSnapshotsRef = useRef<{
         front: string | null;
         left: string | null;
@@ -231,6 +232,11 @@ export function AIScanPage() {
 
     // Open device camera directly and show user's live face
     const startCamera = async () => {
+        // Automatically scroll camera into center view (vital on mobile so user immediately sees their face)
+        if (viewfinderRef.current) {
+            viewfinderRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
         try {
             if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
                 const stream = await navigator.mediaDevices.getUserMedia({
@@ -250,7 +256,7 @@ export function AIScanPage() {
             setCameraActive(false);
         }
 
-        // Advance to Front Scan immediately
+        // Advance to Front Scan
         setFlowStage('scanning_front');
     };
 
@@ -266,9 +272,9 @@ export function AIScanPage() {
         let timer: NodeJS.Timeout;
 
         if (flowStage === 'scanning_front') {
-            setGuidancePrompt('Look straight ahead.');
+            setGuidancePrompt('Camera live · Look straight ahead.');
             timer = setTimeout(() => {
-                setGuidancePrompt('Hold still…');
+                setGuidancePrompt('Hold still for front scan…');
                 timer = setTimeout(() => {
                     const snap = captureCompressedSnapshot();
                     if (snap) {
@@ -279,7 +285,7 @@ export function AIScanPage() {
                     setCapturedAngles((prev) => ({ ...prev, front: true }));
                     setFlowStage('scanning_left');
                 }, 1600);
-            }, 1800);
+            }, 2200);
         } else if (flowStage === 'scanning_left') {
             setGuidancePrompt('Turn slightly left.');
             timer = setTimeout(() => {
@@ -384,6 +390,9 @@ export function AIScanPage() {
         setScanResult(null);
         setAnalyzingProgress(0);
         setFlowStage('ready');
+        if (viewfinderRef.current) {
+            viewfinderRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
     };
 
     return (
@@ -448,21 +457,52 @@ export function AIScanPage() {
                                         <span className="truncate">{climateData.city || climateData.location} ({climateData.temp})</span>
                                     </span>
                                 )}
-                                <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[9px] sm:text-[10px] font-mono bg-white border border-[#e8dcd2] text-[var(--color-text-primary)] whitespace-nowrap">
+                                <button
+                                    type="button"
+                                    onClick={flowStage === 'ready' ? startCamera : undefined}
+                                    disabled={flowStage !== 'ready'}
+                                    aria-label={flowStage === 'ready' ? 'Tap to start camera scan' : undefined}
+                                    className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[9px] sm:text-[10px] font-mono border transition-all ${
+                                        flowStage === 'ready'
+                                            ? 'bg-white hover:bg-[var(--color-action-accent)]/15 border-[#e8dcd2] hover:border-[var(--color-action-accent)] text-[var(--color-text-primary)] cursor-pointer active:scale-95 shadow-sm'
+                                            : 'bg-white border-[#e8dcd2] text-[var(--color-text-primary)]'
+                                    } whitespace-nowrap`}
+                                >
                                     <span
                                         className={`w-1.5 h-1.5 rounded-full ${
-                                            cameraActive || userSnapshot ? 'bg-[var(--color-action-accent)] animate-pulse' : 'bg-amber-500'
+                                            cameraActive || userSnapshot ? 'bg-[var(--color-action-accent)] animate-pulse' : 'bg-emerald-500 animate-pulse'
                                         }`}
                                     />
-                                    {cameraActive ? 'Camera Live' : userSnapshot ? 'Your Portrait' : 'Ready'}
-                                </span>
+                                    {cameraActive ? 'Camera Live' : userSnapshot ? 'Your Portrait' : 'Tap to Scan'}
+                                </button>
                             </div>
                         </div>
 
                         {/* Dual-Column Viewport: Left Viewfinder, Right Skincare Control Panel */}
                         <div className="p-4 sm:p-7 md:p-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
-                            {/* LEFT: Viewfinder / Video Feed */}
-                            <div className="lg:col-span-7 relative w-full aspect-[4/3] sm:aspect-[16/11] rounded-[24px] sm:rounded-[30px] overflow-hidden bg-[#181312] shadow-inner border border-[#d6c5bb] flex items-center justify-center">
+                            {/* LEFT: Viewfinder / Video Feed (Directly tappable on mobile and web) */}
+                            <div
+                                ref={viewfinderRef}
+                                onClick={() => {
+                                    if (flowStage === 'ready') {
+                                        startCamera();
+                                    }
+                                }}
+                                role={flowStage === 'ready' ? 'button' : undefined}
+                                tabIndex={flowStage === 'ready' ? 0 : undefined}
+                                onKeyDown={(e) => {
+                                    if (flowStage === 'ready' && (e.key === 'Enter' || e.key === ' ')) {
+                                        e.preventDefault();
+                                        startCamera();
+                                    }
+                                }}
+                                aria-label={flowStage === 'ready' ? 'Tap camera to scan your face' : undefined}
+                                className={`lg:col-span-7 relative w-full aspect-[4/3] sm:aspect-[16/11] rounded-[24px] sm:rounded-[30px] overflow-hidden bg-[#181312] shadow-inner border transition-all ${
+                                    flowStage === 'ready'
+                                        ? 'cursor-pointer border-[#d6c5bb] hover:border-[var(--color-action-accent)] hover:shadow-[0_0_35px_rgba(232,154,127,0.35)] active:scale-[0.99] group'
+                                        : 'border-[#d6c5bb]'
+                                } flex items-center justify-center`}
+                            >
                                 {/* 1. Video element: ALWAYS mounted so videoRef is never null */}
                                 <video
                                     ref={videoRef}
@@ -493,16 +533,27 @@ export function AIScanPage() {
                                         className="w-full h-full object-cover object-center"
                                     />
                                 ) : !cameraActive && flowStage === 'ready' ? (
-                                    /* Serene Luxury Camera Aperture Preview (NO random stock model) */
-                                    <div className="flex flex-col items-center justify-center text-center p-8 pointer-events-none">
-                                        <div className="w-16 h-16 rounded-full bg-white/5 border border-white/10 flex items-center justify-center mb-4 text-white/60">
-                                            <Camera className="w-7 h-7 text-[var(--color-action-accent)]" />
+                                    /* Interactive Camera Aperture - Tap to Open directly from phone or web */
+                                    <div className="flex flex-col items-center justify-center text-center p-6 sm:p-8 select-none w-full h-full">
+                                        {/* Shutter Ring with Pulse Effect */}
+                                        <div className="relative mb-3 sm:mb-4 flex items-center justify-center">
+                                            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[var(--color-action-accent)]/20 border-2 border-[var(--color-action-accent)] flex items-center justify-center text-white transition-all duration-300 group-hover:scale-105 group-hover:bg-[var(--color-action-accent)]/30 group-active:scale-95 shadow-[0_0_28px_rgba(232,154,127,0.4)]">
+                                                <Camera className="w-7 h-7 sm:w-8 sm:h-8 text-[var(--color-action-accent)] group-hover:scale-110 transition-transform" />
+                                            </div>
+                                            <span className="absolute inset-0 rounded-full border border-[var(--color-action-accent)] animate-ping opacity-35 pointer-events-none" />
                                         </div>
-                                        <span className="font-serif text-lg text-white/90 mb-1">
-                                            Camera Viewport
+
+                                        <span className="font-serif text-lg sm:text-2xl text-white mb-1.5 font-normal tracking-wide">
+                                            Tap Camera to Scan
                                         </span>
-                                        <span className="font-sans text-xs text-white/50 max-w-xs">
-                                            Click &ldquo;Scan My Face&rdquo; to turn on your camera and see yourself inside the frame.
+                                        <span className="font-sans text-xs sm:text-[13px] text-white/70 max-w-xs leading-relaxed mb-4">
+                                            Tap anywhere on this camera or click below to turn on your lens and start.
+                                        </span>
+
+                                        {/* Clear visual tap button */}
+                                        <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 text-[#fbf7f4] font-mono text-[10.5px] sm:text-[11.5px] tracking-wide border border-white/20 transition-all duration-200 group-hover:bg-[var(--color-action-accent)] group-hover:text-black group-hover:border-transparent shadow-md">
+                                            <Camera className="w-3.5 h-3.5 text-[var(--color-action-accent)] group-hover:text-black" />
+                                            <span>Tap Screen to Start Scan</span>
                                         </span>
                                     </div>
                                 ) : null}
@@ -728,7 +779,7 @@ export function AIScanPage() {
                                             </p>
                                         </div>
 
-                                        {/* Action Button */}
+                                        {/* Action Button (Synchronized with camera tap) */}
                                         <button
                                             type="button"
                                             onClick={startCamera}
@@ -738,7 +789,7 @@ export function AIScanPage() {
                                             <Camera className="w-4 h-4 text-[var(--color-action-accent)]" />
                                             <span>
                                                 {flowStage === 'ready'
-                                                    ? 'Scan My Face'
+                                                    ? 'Scan My Face (or Tap Camera Above)'
                                                     : flowStage === 'analyzing'
                                                     ? 'Analyzing Skin...'
                                                     : 'Scanning in Progress…'}
