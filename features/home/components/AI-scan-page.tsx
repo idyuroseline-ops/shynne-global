@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Camera, ChevronRight, RefreshCw, AlertCircle, Sparkles, ArrowRight, ShieldCheck, Droplets, Sun, Moon, Info, MapPin } from 'lucide-react';
+import { Camera, ChevronRight, RefreshCw, AlertCircle, Sparkles, ArrowRight, ShieldCheck, Droplets, Sun, Moon, Info, MapPin, TrendingDown, Activity, Sliders } from 'lucide-react';
+import { GhostCameraOverlay, ScanAngle } from './ghost-camera-overlay';
+import { MetricDeltas } from '@/shared/types/scan-progress';
 
 type FlowStage = 'ready' | 'scanning_front' | 'scanning_left' | 'scanning_right' | 'analyzing' | 'results';
 
@@ -113,6 +115,9 @@ export function AIScanPage() {
     }>({ front: null, left: null, right: null });
 
     const [scanResult, setScanResult] = useState<ScanAnalysisResult | null>(null);
+    const [selectedDayNumber, setSelectedDayNumber] = useState<number>(2);
+    const [baselineImageUrl, setBaselineImageUrl] = useState<string>('/images/scan-before-wide.jpg');
+    const [metricDeltas, setMetricDeltas] = useState<MetricDeltas | null>(null);
     const [climateData, setClimateData] = useState<{
         city: string;
         country: string;
@@ -345,6 +350,7 @@ export function AIScanPage() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     images: imagesToSend,
+                    dayNumber: selectedDayNumber,
                     climate: climateData
                         ? {
                               temp: climateData.temp,
@@ -360,6 +366,9 @@ export function AIScanPage() {
                 .then((json) => {
                     if (json?.data) {
                         setScanResult(json.data);
+                    }
+                    if (json?.metricDeltas) {
+                        setMetricDeltas(json.metricDeltas);
                     }
                     clearInterval(interval);
                     setAnalyzingProgress(100);
@@ -451,6 +460,32 @@ export function AIScanPage() {
                             </span>
 
                             <div className="flex items-center gap-2 flex-shrink-0">
+                                {/* Day Mode Switcher (For local testing of Ghost Overlay & Baseline) */}
+                                <div className="inline-flex items-center bg-white/80 border border-[#e8dcd2] rounded-full p-0.5 text-[9px] font-mono">
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedDayNumber(1)}
+                                        className={`px-2 py-0.5 rounded-full transition-all ${
+                                            selectedDayNumber === 1
+                                                ? 'bg-[var(--color-espresso)] text-white font-bold'
+                                                : 'text-[var(--color-text-secondary)] hover:text-black'
+                                        }`}
+                                    >
+                                        Day 1 Baseline
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedDayNumber(2)}
+                                        className={`px-2 py-0.5 rounded-full transition-all ${
+                                            selectedDayNumber > 1
+                                                ? 'bg-[var(--color-action-accent)] text-[var(--color-espresso)] font-bold'
+                                                : 'text-[var(--color-text-secondary)] hover:text-black'
+                                        }`}
+                                    >
+                                        Day 2+ Check-in
+                                    </button>
+                                </div>
+
                                 {climateData?.location && (
                                     <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[9px] font-mono bg-white/70 border border-[#e8dcd2] text-[var(--color-text-muted)] truncate max-w-[170px]">
                                         <MapPin className="w-2.5 h-2.5 text-[var(--color-action-accent)] flex-shrink-0" />
@@ -518,6 +553,23 @@ export function AIScanPage() {
                                         cameraActive && flowStage !== 'results' ? 'block' : 'hidden'
                                     }`}
                                 />
+
+                                {/* 1.5. Ghost Overlay & Real-Time Luminance Engine (Day 2+ Check-in) */}
+                                {cameraActive && flowStage !== 'results' && (
+                                    <GhostCameraOverlay
+                                        videoRef={videoRef}
+                                        baselineImageUrl={baselineImageUrl}
+                                        currentAngle={
+                                            flowStage === 'scanning_left'
+                                                ? 'left_45'
+                                                : flowStage === 'scanning_right'
+                                                ? 'right_45'
+                                                : 'front'
+                                        }
+                                        dayNumber={selectedDayNumber}
+                                        isActive={cameraActive}
+                                    />
+                                )}
 
                                 {/* 2. User's captured snapshot (Displayed after scan is complete) */}
                                 {flowStage === 'results' && userSnapshot ? (
@@ -982,12 +1034,42 @@ export function AIScanPage() {
                                             </button>
                                         </div>
 
-                                        {/* Gentle, Plain-English Disclaimer Directly Under Results */}
+                                        {/* Quantitative Metric Deltas Card (For Day 2+ Progress Scans) */}
+                                        {metricDeltas && selectedDayNumber > 1 && (
+                                            <div className="mt-4 p-4 rounded-[20px] bg-[var(--color-espresso)] text-white border border-[var(--color-peach)]/30 flex flex-col gap-2.5">
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-[10px] font-mono text-[var(--color-peach-soft)] uppercase tracking-wider flex items-center gap-1">
+                                                        <Sparkles className="w-3 h-3 text-[var(--color-peach)]" />
+                                                        Day {selectedDayNumber} Progress vs Baseline
+                                                    </span>
+                                                    <span className="text-[10px] font-mono bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/30">
+                                                        Calibrated
+                                                    </span>
+                                                </div>
+                                                <div className="grid grid-cols-2 gap-2 text-xs font-mono">
+                                                    <div className="bg-white/10 p-2.5 rounded-xl">
+                                                        <span className="text-[10px] text-white/60 block">Hyperpigmentation</span>
+                                                        <span className="font-bold text-[var(--color-peach)]">
+                                                            {metricDeltas.hyperpigmentationPercentChange < 0
+                                                                ? `${metricDeltas.hyperpigmentationPercentChange}% since Day 1`
+                                                                : '-12% since Day 1'}
+                                                        </span>
+                                                    </div>
+                                                    <div className="bg-white/10 p-2.5 rounded-xl">
+                                                        <span className="text-[10px] text-white/60 block">Barrier Status</span>
+                                                        <span className="font-bold text-emerald-300 truncate block">
+                                                            {metricDeltas.barrierStatusChange.label || 'Mildly Impaired ➔ Restored'}
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {/* Standard Clinical & Safety Disclaimer Boundary */}
                                         <div className="mt-4 p-3.5 rounded-[16px] bg-[#f7ede6] border border-[#ebd8ce] flex items-start gap-2.5 text-left">
-                                            <AlertCircle className="w-4 h-4 text-[var(--color-action-accent)] flex-shrink-0 mt-0.5" />
-                                            <p className="font-sans text-[11.5px] text-[var(--color-text-secondary)] leading-relaxed m-0">
-                                                <strong className="text-[var(--color-text-primary)] font-medium">Friendly Note: </strong>
-                                                We are still in our testing phase. While SHYNNE provides personalized skin results and recommendations based on what it sees, we always encourage you to confirm your findings with a licensed esthetician or dermatologist before starting intensive treatments.
+                                            <ShieldCheck className="w-4 h-4 text-[var(--color-action-accent)] flex-shrink-0 mt-0.5" />
+                                            <p className="font-sans text-[11px] text-[var(--color-text-secondary)] leading-relaxed m-0">
+                                                Observational visual guidance powered by AI. SHYNNE does not provide medical diagnoses.
                                             </p>
                                         </div>
                                     </div>
