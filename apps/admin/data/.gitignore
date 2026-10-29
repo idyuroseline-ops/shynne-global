@@ -1,0 +1,5 @@
+# Ignore local JSON database files — these contain real training data
+# and should never be committed to git.
+# The db/ directory structure is preserved via .gitkeep
+db/*.json
+

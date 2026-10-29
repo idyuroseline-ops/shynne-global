@@ -1,14 +1,53 @@
+import fs from 'fs';
+import path from 'path';
 import { ScanRecord, ProgressLogRecord, BarrierHealthStatus, TraineeSessionRecord, IngestedProductItem } from '@shynne/types';
 
-// In-Memory & Local JSON Store
-const localScansStore: Map<string, ScanRecord> = new Map();
-const localProgressLogsStore: Map<string, ProgressLogRecord> = new Map();
-const localTraineeSessionsStore: Map<string, TraineeSessionRecord> = new Map();
-const localProductsStore: Map<string, IngestedProductItem> = new Map();
+// ---------------------------------------------------------------------------
+// FILE-BACKED JSON STORE — data survives server restarts
+// ---------------------------------------------------------------------------
+// Resolves to <app-root>/data/db/ (e.g. apps/admin/data/db/)
+// Override with DATA_DIR env variable if needed.
+const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), 'data', 'db');
 
-// Helper to seed demo baseline and Day 7 scans for instant local testing
+function ensureDataDir(): void {
+    if (!fs.existsSync(DATA_DIR)) {
+        fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+}
+
+function readStore<T>(filename: string): Map<string, T> {
+    ensureDataDir();
+    const filePath = path.join(DATA_DIR, filename);
+    if (!fs.existsSync(filePath)) return new Map();
+    try {
+        const raw = fs.readFileSync(filePath, 'utf-8');
+        const entries: [string, T][] = JSON.parse(raw);
+        return new Map(entries);
+    } catch {
+        console.warn(`[DB] Failed to parse ${filename}, starting fresh.`);
+        return new Map();
+    }
+}
+
+function writeStore<T>(filename: string, store: Map<string, T>): void {
+    ensureDataDir();
+    const filePath = path.join(DATA_DIR, filename);
+    const entries = Array.from(store.entries());
+    fs.writeFileSync(filePath, JSON.stringify(entries, null, 2), 'utf-8');
+}
+
+// Store file names
+const SCANS_FILE       = 'scans.json';
+const TRAINEES_FILE    = 'trainees.json';
+const PRODUCTS_FILE    = 'products.json';
+const PROGRESS_FILE    = 'progress.json';
+
+// ---------------------------------------------------------------------------
+// DEMO SEED — only runs once on first boot (when scans.json doesn't exist yet)
+// ---------------------------------------------------------------------------
 function seedLocalDemoScansIfEmpty() {
-    if (localScansStore.size > 0) return;
+    const store = readStore<ScanRecord>(SCANS_FILE);
+    if (store.size > 0) return;
 
     const demoUserId = 'demo-user-1';
 
@@ -132,52 +171,54 @@ function seedLocalDemoScansIfEmpty() {
         createdAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
     };
 
-    localScansStore.set(day1Scan._id, day1Scan);
+    // Write seed data to disk so it persists
+    store.set(day1Scan._id, day1Scan);
+    writeStore(SCANS_FILE, store);
 }
 
-// Ensure demo data is seeded
+// Seed on module load if the file is empty/missing
 seedLocalDemoScansIfEmpty();
 
 // --- SCANS DATA ACCESS METHODS ---
 
 export async function getAllScans(): Promise<ScanRecord[]> {
-    seedLocalDemoScansIfEmpty();
-    return Array.from(localScansStore.values()).sort(
+    const store = readStore<ScanRecord>(SCANS_FILE);
+    return Array.from(store.values()).sort(
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
 }
 
 export async function getScanById(id: string): Promise<ScanRecord | null> {
-    seedLocalDemoScansIfEmpty();
-    return localScansStore.get(id) || null;
+    const store = readStore<ScanRecord>(SCANS_FILE);
+    return store.get(id) || null;
 }
 
 export async function getScansByUser(userId: string): Promise<ScanRecord[]> {
-    seedLocalDemoScansIfEmpty();
-    return Array.from(localScansStore.values())
+    const store = readStore<ScanRecord>(SCANS_FILE);
+    return Array.from(store.values())
         .filter((s) => s.userId === userId)
         .sort((a, b) => a.dayNumber - b.dayNumber);
 }
 
 export async function getBaselineScan(userId: string): Promise<ScanRecord | null> {
-    seedLocalDemoScansIfEmpty();
     const scans = await getScansByUser(userId);
     return scans.length > 0 ? scans[0] : null;
 }
 
 export async function getLatestScan(userId: string): Promise<ScanRecord | null> {
-    seedLocalDemoScansIfEmpty();
     const scans = await getScansByUser(userId);
     return scans.length > 0 ? scans[scans.length - 1] : null;
 }
 
 export async function saveScanRecord(scan: Omit<ScanRecord, '_id' | 'createdAt'>): Promise<ScanRecord> {
+    const store = readStore<ScanRecord>(SCANS_FILE);
     const record: ScanRecord = {
         ...scan,
         _id: `scan_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
         createdAt: new Date().toISOString(),
     };
-    localScansStore.set(record._id, record);
+    store.set(record._id, record);
+    writeStore(SCANS_FILE, store);
     return record;
 }
 
@@ -189,7 +230,8 @@ export async function updateScanVerification(
         annotationOverrides?: ScanRecord['annotationOverrides'];
     }
 ): Promise<ScanRecord | null> {
-    const scan = localScansStore.get(id);
+    const store = readStore<ScanRecord>(SCANS_FILE);
+    const scan = store.get(id);
     if (!scan) return null;
 
     const updated: ScanRecord = {
@@ -202,20 +244,23 @@ export async function updateScanVerification(
             : scan.annotationOverrides,
     };
 
-    localScansStore.set(id, updated);
+    store.set(id, updated);
+    writeStore(SCANS_FILE, store);
     return updated;
 }
 
 // --- TRAINEE SESSIONS METHODS ---
 
 export async function getAllTraineeSessions(): Promise<TraineeSessionRecord[]> {
-    return Array.from(localTraineeSessionsStore.values()).sort(
+    const store = readStore<TraineeSessionRecord>(TRAINEES_FILE);
+    return Array.from(store.values()).sort(
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
 }
 
 export async function getTraineeSessionByToken(token: string): Promise<TraineeSessionRecord | null> {
-    for (const session of localTraineeSessionsStore.values()) {
+    const store = readStore<TraineeSessionRecord>(TRAINEES_FILE);
+    for (const session of store.values()) {
         if (session.token === token) return session;
     }
     return null;
@@ -226,6 +271,7 @@ export async function createTraineeSession(data: {
     traineeRole: string;
     cohortTag: string;
 }): Promise<TraineeSessionRecord> {
+    const store = readStore<TraineeSessionRecord>(TRAINEES_FILE);
     const token = `trn_${Date.now().toString(36)}_${Math.random().toString(36).substr(2, 5)}`;
     const session: TraineeSessionRecord = {
         sessionId: `sess_${Date.now()}`,
@@ -239,34 +285,43 @@ export async function createTraineeSession(data: {
         createdAt: new Date().toISOString(),
         annotationsCount: 0,
     };
-    localTraineeSessionsStore.set(session.sessionId, session);
+    store.set(session.sessionId, session);
+    writeStore(TRAINEES_FILE, store);
     return session;
 }
 
 export async function acceptTraineeConsent(token: string): Promise<TraineeSessionRecord | null> {
-    const session = await getTraineeSessionByToken(token);
-    if (!session) return null;
+    const store = readStore<TraineeSessionRecord>(TRAINEES_FILE);
+    let target: TraineeSessionRecord | null = null;
+    for (const session of store.values()) {
+        if (session.token === token) { target = session; break; }
+    }
+    if (!target) return null;
 
-    session.legalConsentAccepted = true;
-    session.consentTimestamp = new Date().toISOString();
-    localTraineeSessionsStore.set(session.sessionId, session);
-    return session;
+    target.legalConsentAccepted = true;
+    target.consentTimestamp = new Date().toISOString();
+    store.set(target.sessionId, target);
+    writeStore(TRAINEES_FILE, store);
+    return target;
 }
 
 export async function endTraineeSession(sessionId: string): Promise<TraineeSessionRecord | null> {
-    const session = localTraineeSessionsStore.get(sessionId);
+    const store = readStore<TraineeSessionRecord>(TRAINEES_FILE);
+    const session = store.get(sessionId);
     if (!session) return null;
 
     session.status = 'completed';
     session.endedAt = new Date().toISOString();
-    localTraineeSessionsStore.set(sessionId, session);
+    store.set(sessionId, session);
+    writeStore(TRAINEES_FILE, store);
     return session;
 }
 
 // --- PRODUCT INGESTION METHODS ---
 
 export async function getAllIngestedProducts(): Promise<IngestedProductItem[]> {
-    return Array.from(localProductsStore.values()).sort(
+    const store = readStore<IngestedProductItem>(PRODUCTS_FILE);
+    return Array.from(store.values()).sort(
         (a, b) => new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime()
     );
 }
@@ -274,12 +329,14 @@ export async function getAllIngestedProducts(): Promise<IngestedProductItem[]> {
 export async function saveIngestedProduct(
     product: Omit<IngestedProductItem, 'id' | 'addedAt'>
 ): Promise<IngestedProductItem> {
+    const store = readStore<IngestedProductItem>(PRODUCTS_FILE);
     const record: IngestedProductItem = {
         ...product,
         id: `prod_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
         addedAt: new Date().toISOString(),
     };
-    localProductsStore.set(record.id, record);
+    store.set(record.id, record);
+    writeStore(PRODUCTS_FILE, store);
     return record;
 }
 
