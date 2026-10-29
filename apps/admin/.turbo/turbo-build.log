@@ -1,0 +1,46 @@
+
+> @shynne/admin@0.1.0 build
+> next build --webpack
+
+⚠ Attempted to load @next/swc-win32-x64-msvc, but an error occurred: \\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node is not a valid Win32 application.
+\\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node
+  Skipping creating a lockfile at C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\apps\admin\.next\lock because we're using WASM bindings
+▲ Next.js 16.1.4 (webpack)
+- Environments: .env.local
+
+  Creating an optimized production build ...
+⚠ Attempted to load @next/swc-win32-x64-msvc, but an error occurred: \\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node is not a valid Win32 application.
+\\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node
+⚠ Attempted to load @next/swc-win32-x64-msvc, but an error occurred: \\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node is not a valid Win32 application.
+\\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node
+⚠ Attempted to load @next/swc-win32-x64-msvc, but an error occurred: \\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node is not a valid Win32 application.
+\\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node
+✓ Compiled successfully in 2.7min
+  Running TypeScript ...
+  Collecting page data using 3 workers ...
+  Generating static pages using 3 workers (0/10) ...
+  Generating static pages using 3 workers (2/10) 
+  Generating static pages using 3 workers (4/10) 
+  Generating static pages using 3 workers (7/10) 
+✓ Generating static pages using 3 workers (10/10) in 8.8s
+  Finalizing page optimization ...
+  Collecting build traces ...
+
+Route (app)
+┌ ƒ /
+├ ○ /_not-found
+├ ƒ /api/dataset-export
+├ ƒ /api/products
+├ ƒ /api/scans
+├ ƒ /api/scans/[id]
+├ ƒ /api/trainees
+├ ƒ /api/trainees/[id]
+├ ○ /products
+├ ○ /train/session
+├ ○ /trainees
+└ ○ /training-studio
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+

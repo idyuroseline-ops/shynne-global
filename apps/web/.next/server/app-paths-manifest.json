@@ -1,0 +1,15 @@
+{
+  "/_not-found/page": "app/_not-found/page.js",
+  "/_global-error/page": "app/_global-error/page.js",
+  "/api/climate/route": "app/api/climate/route.js",
+  "/api/dataset-export/route": "app/api/dataset-export/route.js",
+  "/api/scan-analysis/route": "app/api/scan-analysis/route.js",
+  "/api/scans/[id]/route": "app/api/scans/[id]/route.js",
+  "/api/scans/route": "app/api/scans/route.js",
+  "/api/subscribe/route": "app/api/subscribe/route.js",
+  "/api/waitlist/route": "app/api/waitlist/route.js",
+  "/favicon.ico/route": "app/favicon.ico/route.js",
+  "/docs/page": "app/docs/page.js",
+  "/design-system/page": "app/design-system/page.js",
+  "/page": "app/page.js"
+}

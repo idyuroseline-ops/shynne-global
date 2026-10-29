@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/trainees/layout,_N_T_/trainees/page,_N_T_/trainees"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/_full",
+    "/trainees/__PAGE__",
+    "/trainees",
+    "/_index",
+    "/_head"
+  ]
+}
