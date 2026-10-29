@@ -25,11 +25,14 @@ export async function PATCH(
     try {
         const { id } = await params;
         const body = await request.json();
-        const { humanVerified, verifiedBy, annotationOverrides } = body;
+        const { humanVerified, verifiedBy, assignedTrainerId, cohortTag, activeRegimen, annotationOverrides } = body;
 
         const updated = await updateScanVerification(id, {
             humanVerified: Boolean(humanVerified),
             verifiedBy,
+            assignedTrainerId,
+            cohortTag,
+            activeRegimen,
             annotationOverrides,
         });
 

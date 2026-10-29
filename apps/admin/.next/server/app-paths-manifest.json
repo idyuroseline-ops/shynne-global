@@ -1,16 +1,17 @@
 {
   "/_not-found/page": "app/_not-found/page.js",
   "/_global-error/page": "app/_global-error/page.js",
-  "/api/dataset-export/route": "app/api/dataset-export/route.js",
-  "/api/scans/route": "app/api/scans/route.js",
+  "/api/products/extract/route": "app/api/products/extract/route.js",
   "/api/products/route": "app/api/products/route.js",
+  "/api/dataset-export/route": "app/api/dataset-export/route.js",
   "/api/scans/[id]/route": "app/api/scans/[id]/route.js",
-  "/api/trainers/route": "app/api/trainers/route.js",
+  "/api/scans/route": "app/api/scans/route.js",
   "/api/trainees/[id]/route": "app/api/trainees/[id]/route.js",
   "/api/trainees/route": "app/api/trainees/route.js",
+  "/api/trainers/route": "app/api/trainers/route.js",
+  "/products/page": "app/products/page.js",
   "/page": "app/page.js",
   "/train/session/page": "app/train/session/page.js",
   "/trainees/page": "app/trainees/page.js",
-  "/products/page": "app/products/page.js",
   "/training-studio/page": "app/training-studio/page.js"
 }

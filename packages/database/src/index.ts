@@ -1,6 +1,18 @@
 import fs from 'fs';
 import path from 'path';
-import { ScanRecord, ProgressLogRecord, BarrierHealthStatus, TraineeSessionRecord, IngestedProductItem, TrainerProfile } from '@shynne/types';
+import {
+    ScanRecord,
+    ProgressLogRecord,
+    BarrierHealthStatus,
+    TraineeSessionRecord,
+    IngestedProductItem,
+    TrainerProfile,
+    IngredientCorrelation,
+    correlateRegimenWithDeltas,
+} from '@shynne/types';
+
+export { correlateRegimenWithDeltas };
+export type { IngredientCorrelation };
 
 // ---------------------------------------------------------------------------
 // FILE-BACKED JSON STORE — data survives server restarts
@@ -169,6 +181,52 @@ function seedLocalDemoScansIfEmpty() {
         verifiedBy: 'Dr. Rose (Clinical Lead)',
         verifiedAt: new Date().toISOString(),
         cohortTag: 'Baseline-Pilot-2026',
+        activeRegimen: [
+            {
+                id: 'prod_demo_1',
+                brand: 'The Ordinary',
+                productName: '10% Niacinamide + 1% Zinc Serum',
+                bottleSize: '30ml',
+                usageCadence: 'Both',
+                activeIngredients: [
+                    {
+                        name: 'Niacinamide (Vitamin B3)',
+                        percentage: '10%',
+                        function: 'Inhibits melanosome transfer to keratinocytes and balances lipid secretion',
+                        targetConcern: 'Hyperpigmentation & Surface Shine',
+                    },
+                    {
+                        name: 'Zinc PCA',
+                        percentage: '1%',
+                        function: 'Anti-microbial and 5-alpha reductase inhibitor for lesion control',
+                        targetConcern: 'Active Congestion & Acne',
+                    },
+                ],
+                addedAt: new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString(),
+            },
+            {
+                id: 'prod_demo_2',
+                brand: 'CeraVe',
+                productName: 'PM Facial Moisturizing Lotion',
+                bottleSize: '52ml',
+                usageCadence: 'PM',
+                activeIngredients: [
+                    {
+                        name: 'Ceramides NP/AP/EOP Complex',
+                        percentage: '2%',
+                        function: 'Reconstitutes intercellular lipid lamellae and seals micro-fissures',
+                        targetConcern: 'Impaired Barrier & TEWL',
+                    },
+                    {
+                        name: 'Hyaluronic Acid Multi-Molecular',
+                        percentage: '1%',
+                        function: 'Attracts moisture to maintain stratum corneum hydration',
+                        targetConcern: 'Dehydration',
+                    },
+                ],
+                addedAt: new Date(Date.now() - 18 * 24 * 60 * 60 * 1000).toISOString(),
+            },
+        ],
         createdAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
     };
 
@@ -228,6 +286,9 @@ export async function updateScanVerification(
     updates: {
         humanVerified: boolean;
         verifiedBy?: string;
+        assignedTrainerId?: string;
+        cohortTag?: string;
+        activeRegimen?: IngestedProductItem[];
         annotationOverrides?: ScanRecord['annotationOverrides'];
     }
 ): Promise<ScanRecord | null> {
@@ -239,6 +300,9 @@ export async function updateScanVerification(
         ...scan,
         humanVerified: updates.humanVerified,
         verifiedBy: updates.verifiedBy || scan.verifiedBy,
+        assignedTrainerId: updates.assignedTrainerId !== undefined ? updates.assignedTrainerId : scan.assignedTrainerId,
+        cohortTag: updates.cohortTag !== undefined ? updates.cohortTag : scan.cohortTag,
+        activeRegimen: updates.activeRegimen !== undefined ? updates.activeRegimen : scan.activeRegimen,
         verifiedAt: new Date().toISOString(),
         annotationOverrides: updates.annotationOverrides
             ? { ...scan.annotationOverrides, ...updates.annotationOverrides }
@@ -320,7 +384,85 @@ export async function endTraineeSession(sessionId: string): Promise<TraineeSessi
 
 // --- PRODUCT INGESTION METHODS ---
 
+const DEFAULT_PRODUCTS: IngestedProductItem[] = [
+    {
+        id: 'prod_demo_1',
+        brand: 'The Ordinary',
+        productName: '10% Niacinamide + 1% Zinc Serum',
+        bottleSize: '30ml',
+        usageCadence: 'Both',
+        notes: 'Clinical target: melanosome inhibition & sebum control',
+        activeIngredients: [
+            {
+                name: 'Niacinamide (Vitamin B3)',
+                percentage: '10%',
+                function: 'Inhibits melanosome transfer to keratinocytes and balances lipid secretion',
+                targetConcern: 'Hyperpigmentation & Surface Shine',
+            },
+            {
+                name: 'Zinc PCA',
+                percentage: '1%',
+                function: 'Anti-microbial and 5-alpha reductase inhibitor for lesion control',
+                targetConcern: 'Active Congestion & Acne',
+            },
+        ],
+        addedAt: new Date(Date.now() - 20 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+    {
+        id: 'prod_demo_2',
+        brand: 'CeraVe',
+        productName: 'PM Facial Moisturizing Lotion',
+        bottleSize: '52ml',
+        usageCadence: 'PM',
+        notes: 'Barrier reinforcement vehicle',
+        activeIngredients: [
+            {
+                name: 'Ceramides NP/AP/EOP Complex',
+                percentage: '2%',
+                function: 'Reconstitutes intercellular lipid lamellae and seals micro-fissures',
+                targetConcern: 'Impaired Barrier & TEWL',
+            },
+            {
+                name: 'Hyaluronic Acid Multi-Molecular',
+                percentage: '1%',
+                function: 'Attracts moisture to maintain stratum corneum hydration',
+                targetConcern: 'Dehydration',
+            },
+        ],
+        addedAt: new Date(Date.now() - 18 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+    {
+        id: 'prod_demo_3',
+        brand: 'Skinoren',
+        productName: '20% Azelaic Acid Therapeutic Cream',
+        bottleSize: '30ml',
+        usageCadence: 'AM',
+        notes: 'Potent tyrosinase blocker',
+        activeIngredients: [
+            {
+                name: 'Azelaic Acid',
+                percentage: '20%',
+                function: 'Selectively targets hyperactive melanocytes and soothes post-acne erythema',
+                targetConcern: 'Melasma & Post-Inflammatory Marks',
+            },
+        ],
+        addedAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+];
+
+function seedDefaultProductsIfEmpty() {
+    const store = readStore<IngestedProductItem>(PRODUCTS_FILE);
+    if (store.size > 0) return;
+    for (const p of DEFAULT_PRODUCTS) {
+        store.set(p.id, p);
+    }
+    writeStore(PRODUCTS_FILE, store);
+}
+
+seedDefaultProductsIfEmpty();
+
 export async function getAllIngestedProducts(): Promise<IngestedProductItem[]> {
+    seedDefaultProductsIfEmpty();
     const store = readStore<IngestedProductItem>(PRODUCTS_FILE);
     return Array.from(store.values()).sort(
         (a, b) => new Date(b.addedAt).getTime() - new Date(a.addedAt).getTime()

@@ -15,14 +15,14 @@
 \\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node
 ⚠ Attempted to load @next/swc-win32-x64-msvc, but an error occurred: \\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node is not a valid Win32 application.
 \\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node
-✓ Compiled successfully in 24.4s
+✓ Compiled successfully in 24.9s
   Running TypeScript ...
   Collecting page data using 3 workers ...
-  Generating static pages using 3 workers (0/11) ...
-  Generating static pages using 3 workers (2/11) 
-  Generating static pages using 3 workers (5/11) 
-  Generating static pages using 3 workers (8/11) 
-✓ Generating static pages using 3 workers (11/11) in 751.0ms
+  Generating static pages using 3 workers (0/12) ...
+  Generating static pages using 3 workers (3/12) 
+  Generating static pages using 3 workers (6/12) 
+  Generating static pages using 3 workers (9/12) 
+✓ Generating static pages using 3 workers (12/12) in 1726.3ms
   Finalizing page optimization ...
   Collecting build traces ...
 
@@ -31,6 +31,7 @@ Route (app)
 ├ ○ /_not-found
 ├ ƒ /api/dataset-export
 ├ ƒ /api/products
+├ ƒ /api/products/extract
 ├ ƒ /api/scans
 ├ ƒ /api/scans/[id]
 ├ ƒ /api/trainees

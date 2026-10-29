@@ -34,7 +34,9 @@ export default function ProductIngestionPage() {
     const [newActiveFunction, setNewActiveFunction] = useState('');
 
     const [isSaving, setIsSaving] = useState(false);
+    const [isExtracting, setIsExtracting] = useState(false);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
+    const [searchQuery, setSearchQuery] = useState('');
 
     const loadProducts = async () => {
         setIsLoading(true);
@@ -54,6 +56,39 @@ export default function ProductIngestionPage() {
     useEffect(() => {
         loadProducts();
     }, []);
+
+    const handleAiExtractActives = async () => {
+        if (!productName.trim() && !brand.trim() && !notes.trim()) {
+            alert('Please enter at least a Brand, Product Name, or Ingredient notes first.');
+            return;
+        }
+
+        setIsExtracting(true);
+        try {
+            const res = await fetch('/api/products/extract', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    brand: brand.trim(),
+                    productName: productName.trim(),
+                    rawText: notes.trim(),
+                }),
+            });
+
+            if (res.ok) {
+                const json = await res.json();
+                if (json?.data && Array.isArray(json.data)) {
+                    setActives(json.data);
+                    setSuccessMessage(`AI extracted ${json.data.length} active ingredient(s) and clinical functions!`);
+                    setTimeout(() => setSuccessMessage(null), 4000);
+                }
+            }
+        } catch (err) {
+            console.error('Error auto-extracting actives', err);
+        } finally {
+            setIsExtracting(false);
+        }
+    };
 
     const handleAddActive = () => {
         if (!newActiveName.trim()) return;
@@ -200,9 +235,24 @@ export default function ProductIngestionPage() {
 
                     {/* Active Ingredients Builder */}
                     <div className="p-4 rounded-2xl bg-black/40 border border-white/10 flex flex-col gap-3">
-                        <span className="text-xs font-mono uppercase text-white/70">
-                            Active Ingredients &amp; Clinical Mechanisms ({actives.length})
-                        </span>
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <span className="text-xs font-mono uppercase text-white/70">
+                                Active Ingredients &amp; Clinical Mechanisms ({actives.length})
+                            </span>
+                            <button
+                                type="button"
+                                onClick={handleAiExtractActives}
+                                disabled={isExtracting}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 border border-amber-400/30 text-xs font-mono transition-all cursor-pointer disabled:opacity-50"
+                            >
+                                {isExtracting ? (
+                                    <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                ) : (
+                                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                                )}
+                                <span>{isExtracting ? 'AI Analyzing Formulation...' : 'AI Auto-Extract Actives'}</span>
+                            </button>
+                        </div>
 
                         <div className="flex flex-wrap gap-2">
                             {actives.map((act, idx) => (
@@ -279,9 +329,18 @@ export default function ProductIngestionPage() {
 
             {/* Ingested Products Directory */}
             <div className="p-6 rounded-3xl bg-[#231a18] border border-white/10 flex flex-col gap-4">
-                <h2 className="text-base font-serif text-white m-0">
-                    Ingested Skincare Catalog ({products.length})
-                </h2>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <h2 className="text-base font-serif text-white m-0">
+                        Ingested Skincare Catalog ({products.length})
+                    </h2>
+                    <input
+                        type="text"
+                        placeholder="Filter by product, brand, or active..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        className="bg-black/50 border border-white/20 rounded-xl px-3 py-1.5 text-white text-xs font-mono focus:outline-none focus:border-amber-400 w-full sm:w-64"
+                    />
+                </div>
 
                 {isLoading ? (
                     <div className="py-8 text-center text-xs font-mono text-white/40">Loading products...</div>
@@ -291,7 +350,17 @@ export default function ProductIngestionPage() {
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {products.map((p) => (
+                        {products
+                            .filter((p) => {
+                                if (!searchQuery.trim()) return true;
+                                const q = searchQuery.toLowerCase();
+                                return (
+                                    p.productName.toLowerCase().includes(q) ||
+                                    p.brand.toLowerCase().includes(q) ||
+                                    p.activeIngredients?.some((act) => act.name.toLowerCase().includes(q))
+                                );
+                            })
+                            .map((p) => (
                             <div key={p.id} className="p-4 rounded-2xl bg-black/40 border border-white/10 flex flex-col justify-between gap-3">
                                 <div>
                                     <div className="flex items-center justify-between text-[10px] font-mono text-white/40 mb-1">

@@ -228,3 +228,124 @@ export interface YoloAnnotationItem {
     }>;
 }
 
+export interface IngredientCorrelation {
+    ingredientName: string;
+    percentage?: string;
+    function: string;
+    productName: string;
+    brand: string;
+    correlationType: 'pigment_fading' | 'barrier_repair' | 'lesion_clearance' | 'potential_irritant' | 'soothing_neutral';
+    impactScore: string;
+    clinicalEvidence: string;
+}
+
+export function correlateRegimenWithDeltas(
+    scan: ScanRecord,
+    regimen: IngestedProductItem[] = []
+): IngredientCorrelation[] {
+    const correlations: IngredientCorrelation[] = [];
+    const items = regimen.length > 0 ? regimen : (scan.activeRegimen || []);
+    if (!items || items.length === 0) return correlations;
+
+    const hpIndex = scan.annotationOverrides?.hyperpigmentation_index ?? scan.hyperpigmentationIndex;
+    const barrier = scan.annotationOverrides?.barrier_health_status ?? scan.barrierHealthStatus;
+    const lesionCount = scan.annotationOverrides?.active_lesion_count ?? scan.activeLesionCount;
+
+    for (const product of items) {
+        for (const active of product.activeIngredients || []) {
+            const nameLower = active.name.toLowerCase();
+
+            if (
+                nameLower.includes('niacinamide') ||
+                nameLower.includes('azelaic') ||
+                nameLower.includes('tranexamic') ||
+                nameLower.includes('vitamin c') ||
+                nameLower.includes('ascorbic') ||
+                nameLower.includes('kojic') ||
+                nameLower.includes('arbutin')
+            ) {
+                correlations.push({
+                    ingredientName: active.name,
+                    percentage: active.percentage,
+                    function: active.function,
+                    productName: product.productName,
+                    brand: product.brand,
+                    correlationType: 'pigment_fading',
+                    impactScore: hpIndex < 60 ? 'Positive Clearance Correlation' : 'Pending Baseline Cycle (14-28d)',
+                    clinicalEvidence: `Inhibits melanosome transfer and tyrosinase synthesis. Correlated with HP index (${hpIndex}/100).`,
+                });
+            } else if (
+                nameLower.includes('ceramide') ||
+                nameLower.includes('cica') ||
+                nameLower.includes('centella') ||
+                nameLower.includes('panthenol') ||
+                nameLower.includes('hyaluronic') ||
+                nameLower.includes('squalane') ||
+                nameLower.includes('madecassoside')
+            ) {
+                correlations.push({
+                    ingredientName: active.name,
+                    percentage: active.percentage,
+                    function: active.function,
+                    productName: product.productName,
+                    brand: product.brand,
+                    correlationType: 'barrier_repair',
+                    impactScore: barrier === 'intact' ? 'Stratum Corneum Restored' : 'Active Rebuilding',
+                    clinicalEvidence: `Reinforces intercellular lipid lamellae and prevents transepidermal water loss. Current state: ${barrier}.`,
+                });
+            } else if (
+                nameLower.includes('salicylic') ||
+                nameLower.includes('bha') ||
+                nameLower.includes('zinc') ||
+                nameLower.includes('tea tree') ||
+                nameLower.includes('benzoyl') ||
+                nameLower.includes('sulfur')
+            ) {
+                correlations.push({
+                    ingredientName: active.name,
+                    percentage: active.percentage,
+                    function: active.function,
+                    productName: product.productName,
+                    brand: product.brand,
+                    correlationType: 'lesion_clearance',
+                    impactScore: lesionCount <= 3 ? 'Surface Comedone Reduction' : 'Active Anti-Inflammatory',
+                    clinicalEvidence: `Lipophilic keratolytic action unclogs infundibulum follicles. Monitored active lesions: ${lesionCount}.`,
+                });
+            } else if (
+                nameLower.includes('glycolic') ||
+                nameLower.includes('retinol') ||
+                nameLower.includes('retinoid') ||
+                nameLower.includes('tretinoin') ||
+                nameLower.includes('lactic')
+            ) {
+                const isBarrierStressed = barrier === 'severely_damaged' || barrier === 'mildly_impaired';
+                correlations.push({
+                    ingredientName: active.name,
+                    percentage: active.percentage,
+                    function: active.function,
+                    productName: product.productName,
+                    brand: product.brand,
+                    correlationType: isBarrierStressed ? 'potential_irritant' : 'pigment_fading',
+                    impactScore: isBarrierStressed ? 'Caution: Barrier Permeable' : 'Cell Turnover Catalyst',
+                    clinicalEvidence: isBarrierStressed
+                        ? `Elevated epidermal penetration due to ${barrier} barrier; review application cadence.`
+                        : `Accelerates desquamation to release oxidized keratinocytes.`,
+                });
+            } else {
+                correlations.push({
+                    ingredientName: active.name,
+                    percentage: active.percentage,
+                    function: active.function,
+                    productName: product.productName,
+                    brand: product.brand,
+                    correlationType: 'soothing_neutral',
+                    impactScore: 'Supportive Vehicle',
+                    clinicalEvidence: active.function || 'General antioxidant and protective skin conditioner.',
+                });
+            }
+        }
+    }
+
+    return correlations;
+}
+

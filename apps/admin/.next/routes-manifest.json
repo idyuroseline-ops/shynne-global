@@ -70,6 +70,12 @@
       "namedRegex": "^/api/products(?:/)?$"
     },
     {
+      "page": "/api/products/extract",
+      "regex": "^/api/products/extract(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/products/extract(?:/)?$"
+    },
+    {
       "page": "/api/scans",
       "regex": "^/api/scans(?:/)?$",
       "routeKeys": {},

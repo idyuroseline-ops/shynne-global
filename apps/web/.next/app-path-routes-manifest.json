@@ -1,15 +1,15 @@
 {
-  "/_not-found/page": "/_not-found",
   "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
   "/api/climate/route": "/api/climate",
-  "/api/dataset-export/route": "/api/dataset-export",
   "/api/scan-analysis/route": "/api/scan-analysis",
+  "/api/subscribe/route": "/api/subscribe",
+  "/api/waitlist/route": "/api/waitlist",
+  "/api/dataset-export/route": "/api/dataset-export",
   "/api/scans/route": "/api/scans",
   "/api/scans/[id]/route": "/api/scans/[id]",
-  "/api/waitlist/route": "/api/waitlist",
-  "/api/subscribe/route": "/api/subscribe",
   "/favicon.ico/route": "/favicon.ico",
-  "/design-system/page": "/design-system",
   "/docs/page": "/docs",
-  "/page": "/"
+  "/page": "/",
+  "/design-system/page": "/design-system"
 }

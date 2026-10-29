@@ -22,8 +22,19 @@ import {
     UserCircle,
     ChevronDown,
     Filter,
+    Pill,
+    CheckSquare,
+    Square,
 } from 'lucide-react';
-import { BarrierHealthStatus, ScanRecord, SpatialRegion, TrainerProfile } from '@shynne/types';
+import {
+    BarrierHealthStatus,
+    ScanRecord,
+    SpatialRegion,
+    TrainerProfile,
+    IngestedProductItem,
+    IngredientCorrelation,
+    correlateRegimenWithDeltas,
+} from '@shynne/types';
 
 export default function AdminTrainingStudioPage() {
     const [scans, setScans] = useState<ScanRecord[]>([]);
@@ -38,6 +49,11 @@ export default function AdminTrainingStudioPage() {
     const [trainers, setTrainers] = useState<TrainerProfile[]>([]);
     const [activeTrainer, setActiveTrainer] = useState<TrainerProfile | null>(null);
     const [trainerDropdownOpen, setTrainerDropdownOpen] = useState(false);
+
+    // Regimen & Products state (M3)
+    const [availableProducts, setAvailableProducts] = useState<IngestedProductItem[]>([]);
+    const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+    const [correlations, setCorrelations] = useState<IngredientCorrelation[]>([]);
 
     // Selected scan editing state
     const [currentScan, setCurrentScan] = useState<ScanRecord | null>(null);
@@ -93,9 +109,23 @@ export default function AdminTrainingStudioPage() {
         }
     };
 
+    // Fetch all ingested products
+    const loadProducts = async () => {
+        try {
+            const res = await fetch('/api/products');
+            const json = await res.json();
+            if (json?.data?.length > 0) {
+                setAvailableProducts(json.data);
+            }
+        } catch (err) {
+            console.error('Failed to load products:', err);
+        }
+    };
+
     useEffect(() => {
         loadScans();
         loadTrainers();
+        loadProducts();
     }, []);
 
     // Sync editor state when selected scan changes
@@ -117,8 +147,38 @@ export default function AdminTrainingStudioPage() {
             setIngredients(scan.annotationOverrides?.recommended_ingredients || scan.recommendedIngredients || []);
             setIsVerified(scan.humanVerified);
             setReviewerNotes(scan.annotationOverrides?.reviewer_notes || '');
+
+            // Initialize active regimen products
+            const existingProductIds = scan.activeRegimen?.map((p) => p.id) || [];
+            setSelectedProductIds(existingProductIds);
         }
     }, [selectedScanId, scans]);
+
+    // Recalculate ingredient correlations whenever scan or attached products change
+    useEffect(() => {
+        if (!currentScan) return;
+        const attachedProducts = availableProducts.filter((p) => selectedProductIds.includes(p.id));
+        const scanWithCurrentOverrides: ScanRecord = {
+            ...currentScan,
+            hyperpigmentationIndex,
+            barrierHealthStatus: barrierStatus,
+            activeLesionCount: lesionCount,
+            annotationOverrides: {
+                ...currentScan.annotationOverrides,
+                hyperpigmentation_index: hyperpigmentationIndex,
+                barrier_health_status: barrierStatus,
+                active_lesion_count: lesionCount,
+            },
+        };
+        const computed = correlateRegimenWithDeltas(scanWithCurrentOverrides, attachedProducts);
+        setCorrelations(computed);
+    }, [currentScan, selectedProductIds, availableProducts, hyperpigmentationIndex, barrierStatus, lesionCount]);
+
+    const toggleProductAttachment = (productId: string) => {
+        setSelectedProductIds((prev) =>
+            prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
+        );
+    };
 
     // Handle Box Drawing
     const handleMouseDown = (e: React.MouseEvent) => {
@@ -196,6 +256,7 @@ export default function AdminTrainingStudioPage() {
                     verifiedBy: activeTrainer ? `${activeTrainer.name} (${activeTrainer.role})` : 'SHYNNE Clinician Admin',
                     assignedTrainerId: activeTrainer?.id,
                     cohortTag: activeTrainer?.cohortTags?.[0],
+                    activeRegimen: availableProducts.filter((p) => selectedProductIds.includes(p.id)),
                     annotationOverrides: {
                         barrier_health_status: barrierStatus,
                         hyperpigmentation_index: hyperpigmentationIndex,
@@ -739,6 +800,104 @@ export default function AdminTrainingStudioPage() {
                                         <Plus className="w-4 h-4" />
                                     </button>
                                 </div>
+                            </div>
+
+                            {/* Active Client Regimen & AI Correlation Engine (M3) */}
+                            <div className="flex flex-col gap-3 p-3.5 rounded-2xl bg-black/40 border border-white/15">
+                                <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-1.5">
+                                        <Pill className="w-3.5 h-3.5 text-amber-400" />
+                                        <span className="text-xs font-mono uppercase text-white/80 font-bold">
+                                            Active Regimen &amp; Correlation ({selectedProductIds.length})
+                                        </span>
+                                    </div>
+                                    <Link
+                                        href="/products"
+                                        target="_blank"
+                                        className="text-[10px] font-mono text-[var(--color-peach)] hover:underline"
+                                    >
+                                        + Ingest Products
+                                    </Link>
+                                </div>
+
+                                {/* Product selection toggle list */}
+                                {availableProducts.length === 0 ? (
+                                    <div className="text-[11px] font-mono text-white/40 italic py-1">
+                                        No ingested products in catalog. Visit the Products page to add bottles.
+                                    </div>
+                                ) : (
+                                    <div className="flex flex-col gap-1.5 max-h-36 overflow-y-auto pr-1">
+                                        {availableProducts.map((p) => {
+                                            const isSelected = selectedProductIds.includes(p.id);
+                                            return (
+                                                <button
+                                                    key={p.id}
+                                                    type="button"
+                                                    onClick={() => toggleProductAttachment(p.id)}
+                                                    className={`w-full flex items-center justify-between p-2 rounded-xl text-left border transition-all text-[11px] font-mono ${
+                                                        isSelected
+                                                            ? 'bg-amber-400/15 border-amber-400/40 text-white'
+                                                            : 'bg-black/30 border-white/10 text-white/60 hover:bg-white/5'
+                                                    }`}
+                                                >
+                                                    <div className="flex items-center gap-2 min-w-0">
+                                                        {isSelected ? (
+                                                            <CheckSquare className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
+                                                        ) : (
+                                                            <Square className="w-3.5 h-3.5 text-white/30 flex-shrink-0" />
+                                                        )}
+                                                        <span className="truncate font-bold">{p.productName}</span>
+                                                    </div>
+                                                    <span className="text-[9px] px-1.5 py-0.5 rounded bg-white/10 text-white/70 flex-shrink-0">
+                                                        {p.bottleSize}
+                                                    </span>
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                )}
+
+                                {/* Computed AI Correlation Badges */}
+                                {correlations.length > 0 && (
+                                    <div className="flex flex-col gap-1.5 pt-2 border-t border-white/10">
+                                        <span className="text-[10px] font-mono uppercase text-white/50 tracking-wider">
+                                            Clinical Ingredient Correlations
+                                        </span>
+                                        <div className="flex flex-col gap-1 max-h-44 overflow-y-auto pr-1">
+                                            {correlations.map((cor, i) => {
+                                                const badgeBg =
+                                                    cor.correlationType === 'pigment_fading'
+                                                        ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                                                        : cor.correlationType === 'barrier_repair'
+                                                        ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                                        : cor.correlationType === 'lesion_clearance'
+                                                        ? 'bg-cyan-500/15 border-cyan-500/30 text-cyan-300'
+                                                        : cor.correlationType === 'potential_irritant'
+                                                        ? 'bg-rose-500/20 border-rose-500/40 text-rose-300'
+                                                        : 'bg-white/10 border-white/15 text-white/80';
+
+                                                return (
+                                                    <div
+                                                        key={i}
+                                                        className={`p-2 rounded-xl border flex flex-col gap-0.5 ${badgeBg}`}
+                                                    >
+                                                        <div className="flex items-center justify-between text-[10px] font-mono">
+                                                            <span className="font-bold">
+                                                                {cor.ingredientName} {cor.percentage ? `(${cor.percentage})` : ''}
+                                                            </span>
+                                                            <span className="text-[9px] opacity-80 uppercase tracking-wider">
+                                                                {cor.impactScore}
+                                                            </span>
+                                                        </div>
+                                                        <span className="text-[9px] font-sans opacity-70 leading-snug">
+                                                            {cor.clinicalEvidence}
+                                                        </span>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
 
                             {/* Clinician Reviewer Notes */}
