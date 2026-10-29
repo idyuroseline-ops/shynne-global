@@ -1,15 +1,16 @@
 {
-  "/api/dataset-export/route": "/api/dataset-export",
-  "/api/products/route": "/api/products",
-  "/api/scans/[id]/route": "/api/scans/[id]",
-  "/api/scans/route": "/api/scans",
-  "/api/trainees/[id]/route": "/api/trainees/[id]",
-  "/api/trainees/route": "/api/trainees",
   "/_not-found/page": "/_not-found",
   "/_global-error/page": "/_global-error",
+  "/api/dataset-export/route": "/api/dataset-export",
+  "/api/scans/route": "/api/scans",
+  "/api/products/route": "/api/products",
+  "/api/scans/[id]/route": "/api/scans/[id]",
+  "/api/trainers/route": "/api/trainers",
+  "/api/trainees/[id]/route": "/api/trainees/[id]",
+  "/api/trainees/route": "/api/trainees",
   "/page": "/",
-  "/products/page": "/products",
   "/train/session/page": "/train/session",
   "/trainees/page": "/trainees",
+  "/products/page": "/products",
   "/training-studio/page": "/training-studio"
 }

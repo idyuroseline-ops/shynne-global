@@ -82,6 +82,12 @@
       "namedRegex": "^/api/trainees(?:/)?$"
     },
     {
+      "page": "/api/trainers",
+      "regex": "^/api/trainers(?:/)?$",
+      "routeKeys": {},
+      "namedRegex": "^/api/trainers(?:/)?$"
+    },
+    {
       "page": "/products",
       "regex": "^/products(?:/)?$",
       "routeKeys": {},

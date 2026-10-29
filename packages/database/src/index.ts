@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { ScanRecord, ProgressLogRecord, BarrierHealthStatus, TraineeSessionRecord, IngestedProductItem } from '@shynne/types';
+import { ScanRecord, ProgressLogRecord, BarrierHealthStatus, TraineeSessionRecord, IngestedProductItem, TrainerProfile } from '@shynne/types';
 
 // ---------------------------------------------------------------------------
 // FILE-BACKED JSON STORE — data survives server restarts
@@ -41,6 +41,7 @@ const SCANS_FILE       = 'scans.json';
 const TRAINEES_FILE    = 'trainees.json';
 const PRODUCTS_FILE    = 'products.json';
 const PROGRESS_FILE    = 'progress.json';
+const TRAINERS_FILE    = 'trainers.json';
 
 // ---------------------------------------------------------------------------
 // DEMO SEED — only runs once on first boot (when scans.json doesn't exist yet)
@@ -338,6 +339,76 @@ export async function saveIngestedProduct(
     store.set(record.id, record);
     writeStore(PRODUCTS_FILE, store);
     return record;
+}
+
+// --- TRAINER PROFILE METHODS ---
+
+const DEFAULT_TRAINERS: TrainerProfile[] = [
+    {
+        id: 'trainer_default_1',
+        name: 'Dr. Rose',
+        role: 'Lead Clinician',
+        initials: 'DR',
+        color: 'bg-rose-500',
+        cohortTags: ['Baseline-Pilot-2026', 'Cohort-2026-Batch-1'],
+        isActive: true,
+        createdAt: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+    {
+        id: 'trainer_default_2',
+        name: 'Esthetician Sarah',
+        role: 'Licensed Esthetician',
+        initials: 'ES',
+        color: 'bg-amber-500',
+        cohortTags: ['Cohort-2026-Batch-2'],
+        isActive: true,
+        createdAt: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString(),
+    },
+];
+
+function seedDefaultTrainersIfEmpty() {
+    const store = readStore<TrainerProfile>(TRAINERS_FILE);
+    if (store.size > 0) return;
+    for (const t of DEFAULT_TRAINERS) {
+        store.set(t.id, t);
+    }
+    writeStore(TRAINERS_FILE, store);
+}
+
+seedDefaultTrainersIfEmpty();
+
+export async function getAllTrainers(): Promise<TrainerProfile[]> {
+    const store = readStore<TrainerProfile>(TRAINERS_FILE);
+    return Array.from(store.values()).sort(
+        (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+    );
+}
+
+export async function getTrainerById(id: string): Promise<TrainerProfile | null> {
+    const store = readStore<TrainerProfile>(TRAINERS_FILE);
+    return store.get(id) || null;
+}
+
+export async function createTrainer(data: Omit<TrainerProfile, 'id' | 'createdAt'>): Promise<TrainerProfile> {
+    const store = readStore<TrainerProfile>(TRAINERS_FILE);
+    const trainer: TrainerProfile = {
+        ...data,
+        id: `trainer_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
+        createdAt: new Date().toISOString(),
+    };
+    store.set(trainer.id, trainer);
+    writeStore(TRAINERS_FILE, store);
+    return trainer;
+}
+
+export async function updateTrainer(id: string, updates: Partial<Omit<TrainerProfile, 'id' | 'createdAt'>>): Promise<TrainerProfile | null> {
+    const store = readStore<TrainerProfile>(TRAINERS_FILE);
+    const trainer = store.get(id);
+    if (!trainer) return null;
+    const updated = { ...trainer, ...updates };
+    store.set(id, updated);
+    writeStore(TRAINERS_FILE, store);
+    return updated;
 }
 
 // --- CLOUDINARY MEDIA SERVICE ---

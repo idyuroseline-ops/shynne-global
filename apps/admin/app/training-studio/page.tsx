@@ -19,16 +19,25 @@ import {
     Check,
     Info,
     Sparkles,
+    UserCircle,
+    ChevronDown,
+    Filter,
 } from 'lucide-react';
-import { BarrierHealthStatus, ScanRecord, SpatialRegion } from '@shynne/types';
+import { BarrierHealthStatus, ScanRecord, SpatialRegion, TrainerProfile } from '@shynne/types';
 
 export default function AdminTrainingStudioPage() {
     const [scans, setScans] = useState<ScanRecord[]>([]);
     const [selectedScanId, setSelectedScanId] = useState<string>('');
     const [filter, setFilter] = useState<'all' | 'verified' | 'pending'>('all');
+    const [cohortFilter, setCohortFilter] = useState<string>('all');
     const [isLoading, setIsLoading] = useState<boolean>(true);
     const [isSaving, setIsSaving] = useState<boolean>(false);
     const [statusMessage, setStatusMessage] = useState<string | null>(null);
+
+    // Trainer state
+    const [trainers, setTrainers] = useState<TrainerProfile[]>([]);
+    const [activeTrainer, setActiveTrainer] = useState<TrainerProfile | null>(null);
+    const [trainerDropdownOpen, setTrainerDropdownOpen] = useState(false);
 
     // Selected scan editing state
     const [currentScan, setCurrentScan] = useState<ScanRecord | null>(null);
@@ -69,8 +78,24 @@ export default function AdminTrainingStudioPage() {
         }
     };
 
+    // Fetch all trainer profiles
+    const loadTrainers = async () => {
+        try {
+            const res = await fetch('/api/trainers');
+            const json = await res.json();
+            if (json?.data?.length > 0) {
+                setTrainers(json.data);
+                // Auto-select first trainer if none active
+                if (!activeTrainer) setActiveTrainer(json.data[0]);
+            }
+        } catch (err) {
+            console.error('Failed to load trainers:', err);
+        }
+    };
+
     useEffect(() => {
         loadScans();
+        loadTrainers();
     }, []);
 
     // Sync editor state when selected scan changes
@@ -156,7 +181,7 @@ export default function AdminTrainingStudioPage() {
         setIngredients(ingredients.filter((i) => i !== ing));
     };
 
-    // Save human verification and annotation overrides
+    // Save human verification and annotation overrides — attributes active trainer
     const handleSaveVerification = async () => {
         if (!selectedScanId) return;
         setIsSaving(true);
@@ -168,7 +193,9 @@ export default function AdminTrainingStudioPage() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     humanVerified: isVerified,
-                    verifiedBy: 'SHYNNE Clinician Admin',
+                    verifiedBy: activeTrainer ? `${activeTrainer.name} (${activeTrainer.role})` : 'SHYNNE Clinician Admin',
+                    assignedTrainerId: activeTrainer?.id,
+                    cohortTag: activeTrainer?.cohortTags?.[0],
                     annotationOverrides: {
                         barrier_health_status: barrierStatus,
                         hyperpigmentation_index: hyperpigmentationIndex,
@@ -201,10 +228,17 @@ export default function AdminTrainingStudioPage() {
     };
 
     const filteredScans = scans.filter((s) => {
-        if (filter === 'verified') return s.humanVerified;
-        if (filter === 'pending') return !s.humanVerified;
-        return true;
+        const passesVerification =
+            filter === 'verified' ? s.humanVerified :
+            filter === 'pending'  ? !s.humanVerified :
+            true;
+        const passesCohort =
+            cohortFilter === 'all' ? true : s.cohortTag === cohortFilter;
+        return passesVerification && passesCohort;
     });
+
+    // Collect all unique cohort tags from loaded scans
+    const allCohortTags = Array.from(new Set(scans.map((s) => s.cohortTag).filter(Boolean))) as string[];
 
     return (
         <div className="min-h-screen bg-[#181312] text-[#f8f1e8] font-sans selection:bg-[var(--color-peach)] selection:text-[#181312]">
@@ -230,8 +264,65 @@ export default function AdminTrainingStudioPage() {
                     </div>
                 </div>
 
-                {/* Exporter Controls */}
-                <div className="flex items-center gap-2.5">
+                <div className="flex items-center gap-2.5 flex-wrap justify-end">
+                    {/* ── Trainer Switcher ── */}
+                    <div className="relative">
+                        <button
+                            type="button"
+                            onClick={() => setTrainerDropdownOpen((o) => !o)}
+                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-mono transition-all"
+                        >
+                            {activeTrainer ? (
+                                <>
+                                    <span className={`w-5 h-5 rounded-full ${activeTrainer.color} flex items-center justify-center text-[9px] font-bold text-white`}>
+                                        {activeTrainer.initials}
+                                    </span>
+                                    <span>{activeTrainer.name}</span>
+                                    <span className="text-white/40 text-[10px]">({activeTrainer.role})</span>
+                                </>
+                            ) : (
+                                <>
+                                    <UserCircle className="w-4 h-4 text-white/50" />
+                                    <span className="text-white/60">Select Trainer</span>
+                                </>
+                            )}
+                            <ChevronDown className="w-3 h-3 text-white/50" />
+                        </button>
+
+                        {trainerDropdownOpen && (
+                            <div className="absolute right-0 top-full mt-1 w-64 bg-[#1e1614] border border-white/15 rounded-2xl shadow-2xl z-50 overflow-hidden">
+                                <div className="px-3 py-2 border-b border-white/10 text-[10px] font-mono uppercase text-white/40 tracking-wider">
+                                    Switch Active Trainer
+                                </div>
+                                {trainers.map((t) => (
+                                    <button
+                                        key={t.id}
+                                        type="button"
+                                        onClick={() => {
+                                            setActiveTrainer(t);
+                                            setTrainerDropdownOpen(false);
+                                        }}
+                                        className={`w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-white/5 transition-colors ${
+                                            activeTrainer?.id === t.id ? 'bg-white/10' : ''
+                                        }`}
+                                    >
+                                        <span className={`w-7 h-7 rounded-full ${t.color} flex items-center justify-center text-[10px] font-bold text-white flex-shrink-0`}>
+                                            {t.initials}
+                                        </span>
+                                        <div className="flex flex-col min-w-0">
+                                            <span className="text-xs font-mono text-white">{t.name}</span>
+                                            <span className="text-[10px] font-mono text-white/50 truncate">{t.role}</span>
+                                        </div>
+                                        {activeTrainer?.id === t.id && (
+                                            <Check className="w-3.5 h-3.5 text-emerald-400 ml-auto flex-shrink-0" />
+                                        )}
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Exporter Controls */}
                     <button
                         type="button"
                         onClick={() => handleExportDataset('coco')}
@@ -257,7 +348,7 @@ export default function AdminTrainingStudioPage() {
                 <aside className="lg:col-span-3 border-r border-white/10 bg-[#1e1614] p-4 flex flex-col gap-4 overflow-y-auto max-h-[calc(100vh-65px)]">
                     <div className="flex items-center justify-between">
                         <span className="text-xs font-mono uppercase tracking-wider text-white/60">
-                            Scans Queue ({scans.length})
+                            Scans Queue ({filteredScans.length})
                         </span>
                         <button
                             type="button"
@@ -269,7 +360,24 @@ export default function AdminTrainingStudioPage() {
                         </button>
                     </div>
 
-                    {/* Filter tabs */}
+                    {/* Cohort filter dropdown */}
+                    {allCohortTags.length > 0 && (
+                        <div className="flex items-center gap-2">
+                            <Filter className="w-3.5 h-3.5 text-white/40 flex-shrink-0" />
+                            <select
+                                value={cohortFilter}
+                                onChange={(e) => setCohortFilter(e.target.value)}
+                                className="flex-1 bg-black/40 border border-white/15 rounded-lg px-2 py-1 text-white/80 text-[11px] font-mono focus:outline-none focus:border-[var(--color-peach)]"
+                            >
+                                <option value="all">All Cohorts</option>
+                                {allCohortTags.map((tag) => (
+                                    <option key={tag} value={tag}>{tag}</option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
+
+                    {/* Verification filter tabs */}
                     <div className="grid grid-cols-3 gap-1 bg-black/40 p-1 rounded-xl border border-white/10 text-[10px] font-mono">
                         <button
                             type="button"
@@ -339,9 +447,21 @@ export default function AdminTrainingStudioPage() {
                                         <p className="text-[11px] font-sans text-white/60 truncate m-0">
                                             HP Index: {scan.hyperpigmentationIndex} · Lesions: {scan.activeLesionCount}
                                         </p>
-                                        <span className="text-[9px] font-mono text-white/40">
-                                            {new Date(scan.createdAt).toLocaleDateString()}
-                                        </span>
+                                        <div className="flex items-center gap-2 mt-0.5">
+                                            <span className="text-[9px] font-mono text-white/40">
+                                                {new Date(scan.createdAt).toLocaleDateString()}
+                                            </span>
+                                            {scan.cohortTag && (
+                                                <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-[var(--color-peach)]/15 text-[var(--color-peach)] truncate max-w-[80px]">
+                                                    {scan.cohortTag}
+                                                </span>
+                                            )}
+                                            {scan.verifiedBy && (
+                                                <span className="text-[9px] font-mono text-emerald-400/70 truncate max-w-[80px]" title={scan.verifiedBy}>
+                                                    ✓ {scan.verifiedBy.split(' ')[0]} {scan.verifiedBy.split(' ')[1]}
+                                                </span>
+                                            )}
+                                        </div>
                                     </div>
                                 </button>
                             ))
@@ -486,6 +606,19 @@ export default function AdminTrainingStudioPage() {
                 <aside className="lg:col-span-3 border-l border-white/10 bg-[#1e1614] p-5 flex flex-col gap-6 overflow-y-auto max-h-[calc(100vh-65px)]">
                     {currentScan ? (
                         <>
+                            {/* Active Trainer Badge */}
+                            {activeTrainer && (
+                                <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-black/30 border border-white/10">
+                                    <span className={`w-6 h-6 rounded-full ${activeTrainer.color} flex items-center justify-center text-[9px] font-bold text-white flex-shrink-0`}>
+                                        {activeTrainer.initials}
+                                    </span>
+                                    <div className="flex flex-col min-w-0">
+                                        <span className="text-[10px] font-mono text-white/50 uppercase tracking-wider">Active Reviewer</span>
+                                        <span className="text-xs font-mono text-white font-bold truncate">{activeTrainer.name}</span>
+                                    </div>
+                                </div>
+                            )}
+
                             {/* Human Verification Toggle */}
                             <div className="p-4 rounded-2xl bg-black/40 border border-white/15 flex flex-col gap-3">
                                 <div className="flex items-center justify-between">

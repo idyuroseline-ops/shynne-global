@@ -15,14 +15,14 @@
 \\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node
 ⚠ Attempted to load @next/swc-win32-x64-msvc, but an error occurred: \\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node is not a valid Win32 application.
 \\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node
-✓ Compiled successfully in 2.6min
+✓ Compiled successfully in 14.0s
   Running TypeScript ...
   Collecting page data using 3 workers ...
   Generating static pages using 3 workers (0/12) ...
   Generating static pages using 3 workers (3/12) 
   Generating static pages using 3 workers (6/12) 
   Generating static pages using 3 workers (9/12) 
-✓ Generating static pages using 3 workers (12/12) in 6.8s
+✓ Generating static pages using 3 workers (12/12) in 1642.8ms
   Finalizing page optimization ...
   Collecting build traces ...
 

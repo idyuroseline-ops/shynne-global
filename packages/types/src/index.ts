@@ -78,6 +78,18 @@ export interface TraineeProfile {
     cohortId?: string;
 }
 
+export interface TrainerProfile {
+    id: string;
+    name: string;
+    role: 'Lead Clinician' | 'Licensed Esthetician' | 'Dermatologist' | 'Clinical Reviewer' | 'Brand Partner';
+    initials: string;           // e.g. "DR" for Dr. Rose — shown in avatar badge
+    color: string;              // Tailwind bg color class e.g. "bg-rose-500"
+    cohortTags: string[];       // The cohort(s) this trainer is assigned to
+    email?: string;
+    isActive: boolean;
+    createdAt: string;
+}
+
 export interface TraineeSessionRecord {
     sessionId: string;
     traineeId: string;
