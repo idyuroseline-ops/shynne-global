@@ -375,7 +375,7 @@ export default function AdminTrainingStudioPage() {
                                             <span className="text-[10px] font-mono text-white/50 truncate">{t.role}</span>
                                         </div>
                                         {activeTrainer?.id === t.id && (
-                                            <Check className="w-3.5 h-3.5 text-emerald-400 ml-auto flex-shrink-0" />
+                                            <Check className="w-3.5 h-3.5 text-[var(--color-sage)] ml-auto flex-shrink-0" />
                                         )}
                                     </button>
                                 ))}
@@ -389,7 +389,7 @@ export default function AdminTrainingStudioPage() {
                         onClick={() => handleExportDataset('coco')}
                         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-mono border border-white/15 transition-all shadow-sm"
                     >
-                        <Download className="w-3.5 h-3.5 text-emerald-400" />
+                        <Download className="w-3.5 h-3.5 text-[var(--color-sage)]" />
                         <span>Export COCO JSON</span>
                     </button>
                     <button
@@ -397,7 +397,7 @@ export default function AdminTrainingStudioPage() {
                         onClick={() => handleExportDataset('yolo')}
                         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-mono border border-white/15 transition-all shadow-sm"
                     >
-                        <Download className="w-3.5 h-3.5 text-amber-400" />
+                        <Download className="w-3.5 h-3.5 text-[var(--color-peach)]" />
                         <span>Export YOLO Format</span>
                     </button>
                 </div>
@@ -453,7 +453,7 @@ export default function AdminTrainingStudioPage() {
                             type="button"
                             onClick={() => setFilter('verified')}
                             className={`py-1 rounded-lg transition-all ${
-                                filter === 'verified' ? 'bg-emerald-500 text-black font-bold' : 'text-white/60'
+                                filter === 'verified' ? 'bg-[var(--color-sage)] text-black font-bold' : 'text-white/60'
                             }`}
                         >
                             Verified
@@ -462,7 +462,7 @@ export default function AdminTrainingStudioPage() {
                             type="button"
                             onClick={() => setFilter('pending')}
                             className={`py-1 rounded-lg transition-all ${
-                                filter === 'pending' ? 'bg-amber-400 text-black font-bold' : 'text-white/60'
+                                filter === 'pending' ? 'bg-[var(--color-peach)] text-black font-bold' : 'text-white/60'
                             }`}
                         >
                             Pending
@@ -500,9 +500,9 @@ export default function AdminTrainingStudioPage() {
                                                 Day {scan.dayNumber} Scan
                                             </span>
                                             {scan.humanVerified ? (
-                                                <span className="w-2 h-2 rounded-full bg-emerald-400" title="Verified" />
+                                                <span className="w-2 h-2 rounded-full bg-[var(--color-sage)]" title="Verified" />
                                             ) : (
-                                                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" title="Pending" />
+                                                <span className="w-2 h-2 rounded-full bg-[var(--color-peach)] animate-pulse" title="Pending" />
                                             )}
                                         </div>
                                         <p className="text-[11px] font-sans text-white/60 truncate m-0">
@@ -518,7 +518,7 @@ export default function AdminTrainingStudioPage() {
                                                 </span>
                                             )}
                                             {scan.verifiedBy && (
-                                                <span className="text-[9px] font-mono text-emerald-400/70 truncate max-w-[80px]" title={scan.verifiedBy}>
+                                                <span className="text-[9px] font-mono text-[var(--color-sage)] truncate max-w-[80px]" title={scan.verifiedBy}>
                                                     ✓ {scan.verifiedBy.split(' ')[0]} {scan.verifiedBy.split(' ')[1]}
                                                 </span>
                                             )}
@@ -586,10 +586,10 @@ export default function AdminTrainingStudioPage() {
                                         }}
                                         className={`absolute rounded pointer-events-auto group border-2 ${
                                             region.type === 'barrier_redness'
-                                                ? 'border-red-400 bg-red-500/20'
+                                                ? 'border-[var(--color-sage)] bg-[var(--color-sage)]/25'
                                                 : region.type === 'lesion'
-                                                ? 'border-[var(--color-peach)] bg-[var(--color-peach)]/25'
-                                                : 'border-amber-400 bg-amber-500/20'
+                                                ? 'border-[var(--color-blush)] bg-[var(--color-blush)]/30'
+                                                : 'border-[var(--color-peach)] bg-[var(--color-peach)]/25'
                                         }`}
                                     >
                                         <span className="absolute -top-5 left-0 bg-black/90 backdrop-blur-md text-[9px] font-mono px-1.5 py-0.5 rounded text-white flex items-center gap-1 border border-white/20 whitespace-nowrap">
@@ -637,10 +637,10 @@ export default function AdminTrainingStudioPage() {
                                             <span
                                                 className={`w-2 h-2 rounded-full ${
                                                     r.type === 'barrier_redness'
-                                                        ? 'bg-red-400'
+                                                        ? 'bg-[var(--color-sage)]'
                                                         : r.type === 'lesion'
-                                                        ? 'bg-[var(--color-peach)]'
-                                                        : 'bg-amber-400'
+                                                        ? 'bg-[var(--color-blush)]'
+                                                        : 'bg-[var(--color-peach)]'
                                                 }`}
                                             />
                                             <span>{r.label} ({r.width}×{r.height}%)</span>
@@ -687,12 +687,12 @@ export default function AdminTrainingStudioPage() {
                                         Ground-Truth Status
                                     </span>
                                     {isVerified ? (
-                                        <span className="inline-flex items-center gap-1 text-[10px] font-mono text-emerald-400 font-bold bg-emerald-500/20 px-2 py-0.5 rounded-full border border-emerald-500/40">
+                                        <span className="inline-flex items-center gap-1 text-[10px] font-mono text-[var(--color-sage)] font-bold bg-[var(--color-sage)]/20 px-2 py-0.5 rounded-full border border-[var(--color-sage)]/40">
                                             <CheckCircle2 className="w-3 h-3" />
                                             <span>Verified</span>
                                         </span>
                                     ) : (
-                                        <span className="inline-flex items-center gap-1 text-[10px] font-mono text-amber-400 font-bold bg-amber-500/20 px-2 py-0.5 rounded-full border border-amber-500/40">
+                                        <span className="inline-flex items-center gap-1 text-[10px] font-mono text-[var(--color-peach)] font-bold bg-[var(--color-peach)]/20 px-2 py-0.5 rounded-full border border-[var(--color-peach)]/40">
                                             <AlertTriangle className="w-3 h-3" />
                                             <span>Needs Review</span>
                                         </span>
@@ -704,7 +704,7 @@ export default function AdminTrainingStudioPage() {
                                     onClick={() => setIsVerified(!isVerified)}
                                     className={`w-full py-2.5 rounded-xl font-mono text-xs font-bold transition-all shadow-md flex items-center justify-center gap-2 ${
                                         isVerified
-                                            ? 'bg-emerald-500 text-black hover:bg-emerald-400'
+                                            ? 'bg-[var(--color-sage)] text-black hover:bg-white'
                                             : 'bg-[var(--color-action-accent)] text-[#181312] hover:bg-white'
                                     }`}
                                 >
@@ -806,7 +806,7 @@ export default function AdminTrainingStudioPage() {
                             <div className="flex flex-col gap-3 p-3.5 rounded-2xl bg-black/40 border border-white/15">
                                 <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-1.5">
-                                        <Pill className="w-3.5 h-3.5 text-amber-400" />
+                                        <Pill className="w-3.5 h-3.5 text-[var(--color-peach)]" />
                                         <span className="text-xs font-mono uppercase text-white/80 font-bold">
                                             Active Regimen &amp; Correlation ({selectedProductIds.length})
                                         </span>
@@ -836,13 +836,13 @@ export default function AdminTrainingStudioPage() {
                                                     onClick={() => toggleProductAttachment(p.id)}
                                                     className={`w-full flex items-center justify-between p-2 rounded-xl text-left border transition-all text-[11px] font-mono ${
                                                         isSelected
-                                                            ? 'bg-amber-400/15 border-amber-400/40 text-white'
+                                                            ? 'bg-[var(--color-peach)]/15 border-[var(--color-peach)]/40 text-white'
                                                             : 'bg-black/30 border-white/10 text-white/60 hover:bg-white/5'
                                                     }`}
                                                 >
                                                     <div className="flex items-center gap-2 min-w-0">
                                                         {isSelected ? (
-                                                            <CheckSquare className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" />
+                                                            <CheckSquare className="w-3.5 h-3.5 text-[var(--color-peach)] flex-shrink-0" />
                                                         ) : (
                                                             <Square className="w-3.5 h-3.5 text-white/30 flex-shrink-0" />
                                                         )}
@@ -867,13 +867,13 @@ export default function AdminTrainingStudioPage() {
                                             {correlations.map((cor, i) => {
                                                 const badgeBg =
                                                     cor.correlationType === 'pigment_fading'
-                                                        ? 'bg-amber-500/15 border-amber-500/30 text-amber-300'
+                                                        ? 'bg-[var(--color-peach)]/15 border-[var(--color-peach)]/30 text-[var(--color-peach-soft)]'
                                                         : cor.correlationType === 'barrier_repair'
-                                                        ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
+                                                        ? 'bg-[var(--color-sage)]/15 border-[var(--color-sage)]/30 text-[var(--color-sage)]'
                                                         : cor.correlationType === 'lesion_clearance'
-                                                        ? 'bg-cyan-500/15 border-cyan-500/30 text-cyan-300'
+                                                        ? 'bg-[var(--color-blush)]/20 border-[var(--color-blush)]/30 text-[var(--color-blush)]'
                                                         : cor.correlationType === 'potential_irritant'
-                                                        ? 'bg-rose-500/20 border-rose-500/40 text-rose-300'
+                                                        ? 'bg-[#b8332c]/20 border-[#b8332c]/30 text-[#f6ddd7]'
                                                         : 'bg-white/10 border-white/15 text-white/80';
 
                                                 return (
@@ -925,12 +925,12 @@ export default function AdminTrainingStudioPage() {
                                     {isSaving ? (
                                         <RefreshCw className="w-4 h-4 animate-spin" />
                                     ) : (
-                                        <Check className="w-4 h-4 text-emerald-600" />
+                                        <Check className="w-4 h-4 text-[var(--color-forest)]" />
                                     )}
                                     <span>{isSaving ? 'Saving...' : 'Save to Ground-Truth DB'}</span>
                                 </button>
                                 {statusMessage && (
-                                    <p className="text-[11px] font-mono text-emerald-400 text-center mt-2 m-0 animate-fade-in">
+                                    <p className="text-[11px] font-mono text-[var(--color-sage)] text-center mt-2 m-0 animate-fade-in">
                                         {statusMessage}
                                     </p>
                                 )}

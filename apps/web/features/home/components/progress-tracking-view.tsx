@@ -204,9 +204,9 @@ export function ProgressTrackingView({
                                                 width: `${region.width}%`,
                                                 height: `${region.height}%`,
                                             }}
-                                            className="absolute border border-emerald-400 bg-emerald-500/15 rounded-md pointer-events-auto transition-all hover:scale-105 cursor-pointer shadow-[0_0_12px_rgba(52,211,153,0.5)]"
+                                            className="absolute border border-[var(--color-sage)] bg-[var(--color-sage)]/20 rounded-md pointer-events-auto transition-all hover:scale-105 cursor-pointer shadow-[0_0_12px_rgba(167,182,155,0.4)]"
                                         >
-                                            <span className="absolute -top-5 left-0 bg-black/80 backdrop-blur-md text-emerald-300 text-[9px] font-mono px-1.5 py-0.5 rounded border border-emerald-500/30 whitespace-nowrap">
+                                            <span className="absolute -top-5 left-0 bg-[var(--color-espresso)]/90 backdrop-blur-md text-[var(--color-sage)] text-[9px] font-mono px-1.5 py-0.5 rounded border border-[var(--color-sage)]/30 whitespace-nowrap">
                                                 {region.label}
                                             </span>
                                         </div>
@@ -244,10 +244,10 @@ export function ProgressTrackingView({
                                             }}
                                             className={`absolute rounded-md pointer-events-auto transition-all hover:scale-105 cursor-pointer border ${
                                                 region.type === 'barrier_redness'
-                                                    ? 'border-red-400 bg-red-500/20 shadow-[0_0_14px_rgba(248,113,113,0.5)]'
+                                                    ? 'border-[var(--color-sage)] bg-[var(--color-sage)]/20 shadow-[0_0_14px_rgba(167,182,155,0.4)]'
                                                     : region.type === 'lesion'
-                                                    ? 'border-[var(--color-peach)] bg-[var(--color-peach)]/25 shadow-[0_0_14px_rgba(232,154,127,0.5)]'
-                                                    : 'border-amber-400 bg-amber-500/20 shadow-[0_0_14px_rgba(251,191,36,0.4)]'
+                                                    ? 'border-[var(--color-blush)] bg-[var(--color-blush)]/25 shadow-[0_0_14px_rgba(246,221,215,0.4)]'
+                                                    : 'border-[var(--color-peach)] bg-[var(--color-peach)]/25 shadow-[0_0_14px_rgba(232,154,127,0.4)]'
                                             }`}
                                         >
                                             <span className="absolute -top-5 left-0 bg-black/85 backdrop-blur-md text-[var(--color-peach-soft)] text-[9px] font-mono px-1.5 py-0.5 rounded border border-white/20 whitespace-nowrap">
@@ -332,12 +332,12 @@ export function ProgressTrackingView({
                             <span className="text-xs font-mono text-white/60 uppercase tracking-wider">
                                 Barrier Status Shift
                             </span>
-                            <div className="w-8 h-8 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-400">
+                            <div className="w-8 h-8 rounded-full bg-[var(--color-forest)]/40 flex items-center justify-center text-[var(--color-sage)]">
                                 <ShieldCheck className="w-4 h-4" />
                             </div>
                         </div>
                         <div>
-                            <div className="text-lg sm:text-xl font-mono font-bold text-emerald-300 mb-1 flex items-center gap-1.5 flex-wrap">
+                            <div className="text-lg sm:text-xl font-mono font-bold text-[var(--color-sage)] mb-1 flex items-center gap-1.5 flex-wrap">
                                 <span>{barrierStatusFormatted || 'Mildly Impaired ➔ Restored'}</span>
                             </div>
                             <p className="text-xs font-sans text-white/70 leading-relaxed m-0">
@@ -352,7 +352,7 @@ export function ProgressTrackingView({
                             <span className="text-xs font-mono text-white/60 uppercase tracking-wider">
                                 Lesions & Climate
                             </span>
-                            <div className="w-8 h-8 rounded-full bg-amber-500/20 flex items-center justify-center text-amber-300">
+                            <div className="w-8 h-8 rounded-full bg-[var(--color-peach)]/20 flex items-center justify-center text-[var(--color-peach)]">
                                 <Activity className="w-4 h-4" />
                             </div>
                         </div>
@@ -376,7 +376,7 @@ export function ProgressTrackingView({
                         Observational visual guidance powered by AI. SHYNNE does not provide medical diagnoses.
                     </p>
                     <div className="inline-flex items-center gap-1.5 text-[11px] font-mono text-white/40">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400/70" />
+                        <CheckCircle2 className="w-3.5 h-3.5 text-[var(--color-sage)]" />
                         <span>Qwen 2.5 Vision · Cloudinary CDN · MongoDB Atlas</span>
                     </div>
                 </div>

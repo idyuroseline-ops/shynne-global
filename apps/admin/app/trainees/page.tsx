@@ -184,7 +184,7 @@ export default function TraineesManagementPage() {
                 </form>
 
                 {createSuccessMessage && (
-                    <p className="text-xs font-mono text-emerald-400 mt-1 m-0">{createSuccessMessage}</p>
+                    <p className="text-xs font-mono text-[var(--color-sage)] mt-1 m-0">{createSuccessMessage}</p>
                 )}
             </div>
 
@@ -224,12 +224,12 @@ export default function TraineesManagementPage() {
                                         <td className="py-3 px-3 text-[var(--color-peach)]">{s.cohortTag}</td>
                                         <td className="py-3 px-3">
                                             {s.legalConsentAccepted ? (
-                                                <span className="inline-flex items-center gap-1 text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 text-[10px]">
+                                                <span className="inline-flex items-center gap-1 text-[var(--color-sage)] bg-[var(--color-forest)]/30 px-2 py-0.5 rounded-full border border-[var(--color-sage)]/30 text-[10px]">
                                                     <ShieldCheck className="w-3 h-3" />
                                                     <span>Signed & Consented</span>
                                                 </span>
                                             ) : (
-                                                <span className="inline-flex items-center gap-1 text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20 text-[10px]">
+                                                <span className="inline-flex items-center gap-1 text-[var(--color-peach)] bg-[var(--color-peach)]/10 px-2 py-0.5 rounded-full border border-[var(--color-peach)]/20 text-[10px]">
                                                     <AlertCircle className="w-3 h-3" />
                                                     <span>Pending Signature</span>
                                                 </span>
@@ -237,8 +237,8 @@ export default function TraineesManagementPage() {
                                         </td>
                                         <td className="py-3 px-3">
                                             {s.status === 'active' ? (
-                                                <span className="inline-flex items-center gap-1 text-emerald-400">
-                                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                                                <span className="inline-flex items-center gap-1 text-[var(--color-sage)]">
+                                                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-sage)] animate-pulse" />
                                                     <span>Active</span>
                                                 </span>
                                             ) : (
@@ -254,8 +254,8 @@ export default function TraineesManagementPage() {
                                                 >
                                                     {copiedToken === s.token ? (
                                                         <>
-                                                            <Check className="w-3 h-3 text-emerald-400" />
-                                                            <span className="text-emerald-400">Copied!</span>
+                                                            <Check className="w-3 h-3 text-[var(--color-sage)]" />
+                                                            <span className="text-[var(--color-sage)]">Copied!</span>
                                                         </>
                                                     ) : (
                                                         <>

@@ -1,46 +1,38 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { Sun, AlertCircle, ShieldCheck, Sliders, Eye, RefreshCw, Compass } from 'lucide-react';
+import { Sun, AlertCircle, Camera, CheckCircle2 } from 'lucide-react';
 
 export type ScanAngle = 'front' | 'left_45' | 'right_45';
 
-interface GhostCameraOverlayProps {
+interface CameraViewfinderOverlayProps {
     videoRef: React.RefObject<HTMLVideoElement | null>;
-    baselineImageUrl?: string | null;
     currentAngle: ScanAngle;
+    countdown?: number | null; // 3, 2, 1, or null
+    isAligned?: boolean;
     onAngleChange?: (angle: ScanAngle) => void;
     dayNumber?: number;
     className?: string;
     isActive: boolean;
+    baselineImageUrl?: string | null; // Kept for backwards compatibility, not rendered as ghost
 }
 
 export function GhostCameraOverlay({
     videoRef,
-    baselineImageUrl,
     currentAngle,
+    countdown = null,
+    isAligned = true,
     onAngleChange,
     dayNumber = 1,
     className = '',
     isActive,
-}: GhostCameraOverlayProps) {
-    // 1. Ghost Overlay Opacity: Defaults to 15% (0.15) as specified in requirements
-    const [opacityPercent, setOpacityPercent] = useState<number>(15);
-    const [showGhost, setShowGhost] = useState<boolean>(Boolean(baselineImageUrl && dayNumber > 1));
-
-    // 2. Real-time Luminance State
+}: CameraViewfinderOverlayProps) {
+    // 1. Real-time Luminance State
     const [estimatedLux, setEstimatedLux] = useState<number>(540);
     const [lightingWarning, setLightingWarning] = useState<string | null>(null);
     const [isLightingOptimal, setIsLightingOptimal] = useState<boolean>(true);
 
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
-
-    // Turn on ghost overlay automatically if Day 2+ and baseline exists
-    useEffect(() => {
-        if (baselineImageUrl && dayNumber > 1) {
-            setShowGhost(true);
-        }
-    }, [baselineImageUrl, dayNumber]);
 
     // Real-time WebRTC stream luminance calculation
     useEffect(() => {
@@ -50,8 +42,7 @@ export function GhostCameraOverlay({
         let lastSampleTime = 0;
 
         const sampleLuminance = (timestamp: number) => {
-            // Sample at ~8 fps to keep mobile and desktop performance featherlight
-            if (timestamp - lastSampleTime > 120 && videoRef.current) {
+            if (timestamp - lastSampleTime > 150 && videoRef.current) {
                 lastSampleTime = timestamp;
                 const video = videoRef.current;
 
@@ -71,7 +62,6 @@ export function GhostCameraOverlay({
                         let totalLuminance = 0;
                         const pixelCount = data.length / 4;
 
-                        // Standard ITU-R BT.709 perceived luminance formula
                         for (let i = 0; i < data.length; i += 4) {
                             const r = data[i];
                             const g = data[i + 1];
@@ -81,16 +71,14 @@ export function GhostCameraOverlay({
                         }
 
                         const avgLum = totalLuminance / pixelCount;
-                        // Map 0-255 scale to estimated real-world room lux (0 - 900 Lux)
                         const calculatedLux = Math.round((avgLum / 255) * 850);
                         setEstimatedLux(calculatedLux);
 
-                        // Threshold check: Under 300 lux or over-exposed (> 780 lux)
-                        if (calculatedLux < 300) {
-                            setLightingWarning('Adjust lighting for optimal Qwen vision analysis (Too dim · < 300 Lux)');
+                        if (calculatedLux < 280) {
+                            setLightingWarning('Lighting is dim (< 280 Lux) — face a soft window or lamp');
                             setIsLightingOptimal(false);
-                        } else if (calculatedLux > 780) {
-                            setLightingWarning('Adjust lighting for optimal Qwen vision analysis (Over-exposed glare)');
+                        } else if (calculatedLux > 800) {
+                            setLightingWarning('Over-exposed glare detected — avoid direct harsh backlighting');
                             setIsLightingOptimal(false);
                         } else {
                             setLightingWarning(null);
@@ -106,13 +94,19 @@ export function GhostCameraOverlay({
         return () => cancelAnimationFrame(animationFrameId);
     }, [isActive, videoRef]);
 
+    const strokeColor = countdown !== null && countdown > 0
+        ? 'rgba(232, 154, 127, 0.95)' // SHYNNE Peach (--color-peach) during active countdown
+        : isAligned
+        ? 'rgba(246, 221, 215, 0.85)' // SHYNNE Blush (--color-blush)
+        : 'rgba(255, 255, 255, 0.65)'; // Clean hairline white while framing
+
     return (
-        <div className={`absolute inset-0 pointer-events-none z-20 flex flex-col justify-between p-3 sm:p-4 select-none ${className}`}>
-            {/* Top Bar: Ambient Lighting Banner & Lux Indicator */}
+        <div className={`absolute inset-0 pointer-events-none z-20 flex flex-col justify-between p-3 sm:p-5 select-none ${className}`}>
+            {/* Top Bar: Ambient Lighting Warning & Pose Indicator */}
             <div className="w-full flex flex-col items-center gap-2 pointer-events-auto">
-                {/* 1. Real-time Luminance Warning Banner (< 300 lux or over-exposed) */}
+                {/* Luminance Warning Banner */}
                 {lightingWarning && (
-                    <div className="w-full max-w-md bg-[var(--color-espresso)]/90 backdrop-blur-md text-[#f8cdbb] border border-[var(--color-peach)]/40 rounded-full px-4 py-1.5 flex items-center justify-between shadow-lg text-[11px] sm:text-xs font-mono animate-bounce-subtle">
+                    <div className="w-full max-w-md bg-[var(--color-espresso)]/95 backdrop-blur-md text-[var(--color-peach-soft)] border border-[var(--color-peach)]/40 rounded-full px-4 py-1.5 flex items-center justify-between shadow-lg text-[11px] sm:text-xs font-mono">
                         <div className="flex items-center gap-2 truncate">
                             <AlertCircle className="w-4 h-4 text-[var(--color-peach)] flex-shrink-0 animate-pulse" />
                             <span className="truncate">{lightingWarning}</span>
@@ -124,13 +118,13 @@ export function GhostCameraOverlay({
                 {/* Status Bar: Pose Angle Selector + Live LUX Pill */}
                 <div className="flex items-center justify-between w-full max-w-lg">
                     {/* Multi-angle pose guide selector */}
-                    <div className="inline-flex items-center gap-1 bg-black/60 backdrop-blur-md p-1 rounded-full border border-white/15">
+                    <div className="inline-flex items-center gap-1 bg-[var(--color-espresso)]/90 backdrop-blur-md p-1 rounded-full border border-white/15">
                         <button
                             type="button"
                             onClick={() => onAngleChange?.('front')}
                             className={`px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-mono transition-all ${
                                 currentAngle === 'front'
-                                    ? 'bg-[var(--color-action-accent)] text-[var(--color-espresso)] font-bold shadow-sm'
+                                    ? 'bg-[var(--color-peach)] text-[var(--color-espresso)] font-bold shadow-sm'
                                     : 'text-white/75 hover:text-white'
                             }`}
                         >
@@ -141,7 +135,7 @@ export function GhostCameraOverlay({
                             onClick={() => onAngleChange?.('left_45')}
                             className={`px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-mono transition-all ${
                                 currentAngle === 'left_45'
-                                    ? 'bg-[var(--color-action-accent)] text-[var(--color-espresso)] font-bold shadow-sm'
+                                    ? 'bg-[var(--color-peach)] text-[var(--color-espresso)] font-bold shadow-sm'
                                     : 'text-white/75 hover:text-white'
                             }`}
                         >
@@ -152,7 +146,7 @@ export function GhostCameraOverlay({
                             onClick={() => onAngleChange?.('right_45')}
                             className={`px-3 py-1 rounded-full text-[10px] sm:text-[11px] font-mono transition-all ${
                                 currentAngle === 'right_45'
-                                    ? 'bg-[var(--color-action-accent)] text-[var(--color-espresso)] font-bold shadow-sm'
+                                    ? 'bg-[var(--color-peach)] text-[var(--color-espresso)] font-bold shadow-sm'
                                     : 'text-white/75 hover:text-white'
                             }`}
                         >
@@ -160,106 +154,91 @@ export function GhostCameraOverlay({
                         </button>
                     </div>
 
-                    {/* Real-time Lux Monitor Badge */}
+                    {/* Real-time Lux Monitor Badge Aligned to Brand Neutral & Peach */}
                     <div
                         className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-mono backdrop-blur-md border ${
                             isLightingOptimal
-                                ? 'bg-black/50 border-emerald-500/40 text-emerald-300'
-                                : 'bg-black/70 border-[var(--color-peach)] text-[var(--color-peach-soft)]'
+                                ? 'bg-[var(--color-espresso)]/85 border-[var(--color-peach)]/30 text-[var(--color-peach-soft)]'
+                                : 'bg-[var(--color-espresso)]/95 border-[var(--color-peach)] text-[var(--color-peach)]'
                         }`}
                     >
-                        <Sun className={`w-3 h-3 ${isLightingOptimal ? 'text-emerald-400' : 'text-[var(--color-peach)] animate-pulse'}`} />
+                        <Sun className={`w-3 h-3 ${isLightingOptimal ? 'text-[var(--color-peach)]' : 'text-[var(--color-peach)] animate-pulse'}`} />
                         <span>{estimatedLux} LUX</span>
-                        {isLightingOptimal && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+                        {isLightingOptimal && <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-peach)]" />}
                     </div>
                 </div>
             </div>
 
-            {/* Center Area: Ghost Overlay Baseline & Alignment Silhouette Mask */}
+            {/* Center Area: Clean Mirror Alignment Oval Contour & Animated Countdown */}
             <div className="relative flex-1 flex items-center justify-center pointer-events-none">
-                {/* 2. 15% Opacity Ghost Overlay Baseline Image (Day 2+ Check-in) */}
-                {showGhost && baselineImageUrl && (
-                    <div
-                        className="absolute inset-0 flex items-center justify-center overflow-hidden transition-opacity duration-300 pointer-events-none"
-                        style={{ opacity: opacityPercent / 100 }}
-                    >
-                        <img
-                            src={baselineImageUrl}
-                            alt="Day 1 Baseline Alignment Ghost"
-                            className="w-full h-full object-cover -scale-x-100 filter contrast-125 brightness-110"
-                        />
-                        {/* Overlay Tag Indicator */}
-                        <div className="absolute top-2 left-2 bg-black/70 backdrop-blur-md text-white/90 text-[9px] font-mono px-2 py-0.5 rounded-full border border-white/20">
-                            Day 1 Ghost Overlay ({opacityPercent}%)
-                        </div>
-                    </div>
-                )}
-
-                {/* 3. Pose-specific SVG Alignment Contour Guides */}
-                <div className="relative w-[70%] sm:w-[62%] h-[82%] max-w-[340px] pointer-events-none flex items-center justify-center">
+                {/* SVG Alignment Contour Guide (Clean mirror frame — no ghost image) */}
+                <div className="relative w-[72%] sm:w-[60%] h-[82%] max-w-[340px] pointer-events-none flex items-center justify-center">
                     <svg
                         viewBox="0 0 240 320"
-                        className="w-full h-full drop-shadow-[0_0_12px_rgba(232,154,127,0.35)] transition-all duration-500"
+                        className="w-full h-full drop-shadow-[0_0_16px_rgba(0,0,0,0.6)] transition-all duration-300"
                         fill="none"
                         xmlns="http://www.w3.org/2000/svg"
                     >
-                        {/* Face Oval Silhouette */}
+                        {/* Dynamic Face Framing Oval */}
                         <ellipse
                             cx="120"
                             cy="155"
-                            rx={currentAngle === 'front' ? '76' : '68'}
-                            ry="105"
-                            stroke="rgba(255, 255, 255, 0.65)"
-                            strokeWidth="1.5"
-                            strokeDasharray="6 4"
+                            rx={currentAngle === 'front' ? '78' : '70'}
+                            ry="108"
+                            stroke={strokeColor}
+                            strokeWidth={countdown !== null ? '3' : '2'}
+                            strokeDasharray={countdown !== null ? 'none' : '8 5'}
+                            className="transition-colors duration-300"
                         />
 
-                        {/* Eyeline guide */}
+                        {/* Soft eye level notch */}
                         <line
-                            x1={currentAngle === 'front' ? '50' : currentAngle === 'left_45' ? '40' : '65'}
+                            x1={currentAngle === 'front' ? '54' : currentAngle === 'left_45' ? '44' : '70'}
                             y1="135"
-                            x2={currentAngle === 'front' ? '190' : currentAngle === 'left_45' ? '175' : '200'}
+                            x2={currentAngle === 'front' ? '186' : currentAngle === 'left_45' ? '172' : '196'}
                             y2="135"
-                            stroke="rgba(232, 154, 127, 0.75)"
-                            strokeWidth="1"
-                            strokeDasharray="3 3"
-                        />
-
-                        {/* Nose bridge center alignment */}
-                        <line
-                            x1={currentAngle === 'front' ? '120' : currentAngle === 'left_45' ? '100' : '140'}
-                            y1="115"
-                            x2={currentAngle === 'front' ? '120' : currentAngle === 'left_45' ? '96' : '144'}
-                            y2="175"
-                            stroke="rgba(232, 154, 127, 0.85)"
+                            stroke={strokeColor}
                             strokeWidth="1.5"
+                            strokeDasharray="4 4"
+                            opacity="0.8"
                         />
 
-                        {/* Chin baseline notch */}
+                        {/* Nose bridge alignment indicator */}
+                        <line
+                            x1={currentAngle === 'front' ? '120' : currentAngle === 'left_45' ? '98' : '142'}
+                            y1="118"
+                            x2={currentAngle === 'front' ? '120' : currentAngle === 'left_45' ? '94' : '146'}
+                            y2="175"
+                            stroke={strokeColor}
+                            strokeWidth="1.5"
+                            opacity="0.8"
+                        />
+
+                        {/* Chin resting guide */}
                         <path
                             d={
                                 currentAngle === 'front'
-                                    ? 'M 100 255 Q 120 262 140 255'
+                                    ? 'M 100 255 Q 120 263 140 255'
                                     : currentAngle === 'left_45'
                                     ? 'M 90 252 Q 108 260 128 253'
                                     : 'M 112 253 Q 132 260 150 252'
                             }
-                            stroke="rgba(255, 255, 255, 0.9)"
-                            strokeWidth="2"
+                            stroke={strokeColor}
+                            strokeWidth="2.5"
                         />
 
-                        {/* Angle Direction Compass Marker */}
+                        {/* Angle direction arrows */}
                         {currentAngle === 'left_45' && (
-                            <g transform="translate(42, 60)">
-                                <circle cx="12" cy="12" r="14" fill="rgba(0,0,0,0.5)" stroke="rgba(232,154,127,0.8)" />
+                            <g transform="translate(36, 60)">
+                                <circle cx="12" cy="12" r="14" fill="rgba(43,29,26,0.8)" stroke="rgba(232,154,127,0.9)" strokeWidth="1.5" />
                                 <text x="12" y="16" textAnchor="middle" fill="#e89a7f" fontSize="10" fontFamily="monospace" fontWeight="bold">
                                     ← 45°
                                 </text>
                             </g>
                         )}
                         {currentAngle === 'right_45' && (
-                            <g transform="translate(172, 60)">
-                                <circle cx="12" cy="12" r="14" fill="rgba(0,0,0,0.5)" stroke="rgba(232,154,127,0.8)" />
+                            <g transform="translate(178, 60)">
+                                <circle cx="12" cy="12" r="14" fill="rgba(43,29,26,0.8)" stroke="rgba(232,154,127,0.9)" strokeWidth="1.5" />
                                 <text x="12" y="16" textAnchor="middle" fill="#e89a7f" fontSize="10" fontFamily="monospace" fontWeight="bold">
                                     45° →
                                 </text>
@@ -267,54 +246,44 @@ export function GhostCameraOverlay({
                         )}
                     </svg>
 
-                    {/* Center guidance text */}
-                    <div className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-black/60 backdrop-blur-md px-3 py-1 rounded-full text-[10px] font-mono text-white/90 border border-white/10 whitespace-nowrap">
-                        {currentAngle === 'front'
-                            ? 'Align eyes & chin to guide'
-                            : currentAngle === 'left_45'
-                            ? 'Turn head 45° to your left'
-                            : 'Turn head 45° to your right'}
-                    </div>
+                    {/* Central Animated Countdown Timer in SHYNNE Brand Warmth */}
+                    {countdown !== null && (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center animate-scale-up">
+                            <div className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-[var(--color-espresso)]/95 backdrop-blur-md border-2 border-[var(--color-peach)] flex items-center justify-center shadow-[0_0_30px_rgba(232,154,127,0.45)]">
+                                <span className="text-4xl sm:text-5xl font-mono font-bold text-[var(--color-peach)] animate-pulse">
+                                    {countdown}
+                                </span>
+                            </div>
+                            <span className="text-xs font-mono uppercase tracking-widest text-[var(--color-peach-soft)] mt-2 bg-[var(--color-espresso)]/90 px-3.5 py-1 rounded-full border border-[var(--color-peach)]/30">
+                                Hold Still...
+                            </span>
+                        </div>
+                    )}
+
+                    {/* Guidance prompt pill below contour */}
+                    {countdown === null && (
+                        <div className="absolute bottom-2 left-1/2 -translate-x-1/2 bg-[var(--color-espresso)]/90 backdrop-blur-md px-3.5 py-1.5 rounded-full text-[11px] font-mono text-[var(--color-peach-soft)] border border-[var(--color-peach)]/25 whitespace-nowrap shadow-md">
+                            {currentAngle === 'front'
+                                ? 'Align eyes & chin in the oval'
+                                : currentAngle === 'left_45'
+                                ? 'Turn head 45° to your left'
+                                : 'Turn head 45° to your right'}
+                        </div>
+                    )}
                 </div>
             </div>
 
-            {/* Bottom Controls: Ghost Opacity Slider (Default 15%) & Day Info */}
-            <div className="w-full flex items-center justify-between gap-3 pointer-events-auto bg-black/75 backdrop-blur-md px-3 sm:px-4 py-2 rounded-2xl border border-white/15">
+            {/* Bottom Status Pill */}
+            <div className="w-full flex items-center justify-between pointer-events-auto bg-[var(--color-espresso)]/90 backdrop-blur-md px-4 py-2.5 rounded-2xl border border-[var(--color-peach)]/20">
                 <div className="flex items-center gap-2">
-                    <span className="text-[10px] sm:text-[11px] font-mono text-white/80">
-                        {dayNumber > 1 ? `Day ${dayNumber} Check-in` : 'Day 1 Baseline Scan'}
+                    <span className="w-2 h-2 rounded-full bg-[var(--color-peach)] animate-pulse" />
+                    <span className="text-xs font-mono text-white/90">
+                        Live Mirror Camera View
                     </span>
-                    {baselineImageUrl && (
-                        <button
-                            type="button"
-                            onClick={() => setShowGhost(!showGhost)}
-                            className={`px-2 py-0.5 rounded text-[9px] font-mono border transition-all ${
-                                showGhost
-                                    ? 'bg-[var(--color-peach)]/20 border-[var(--color-peach)] text-[var(--color-peach)]'
-                                    : 'bg-white/10 border-white/20 text-white/60'
-                            }`}
-                        >
-                            {showGhost ? 'Ghost On' : 'Ghost Off'}
-                        </button>
-                    )}
                 </div>
-
-                {/* Opacity Slider: Default 15% */}
-                {baselineImageUrl && showGhost && (
-                    <div className="flex items-center gap-2 max-w-[200px] flex-1 justify-end">
-                        <Sliders className="w-3.5 h-3.5 text-white/70" />
-                        <span className="text-[10px] font-mono text-white/70 w-8 text-right">{opacityPercent}%</span>
-                        <input
-                            type="range"
-                            min="0"
-                            max="80"
-                            value={opacityPercent}
-                            onChange={(e) => setOpacityPercent(Number(e.target.value))}
-                            className="w-20 sm:w-28 h-1.5 bg-white/20 rounded-lg appearance-none cursor-pointer accent-[var(--color-action-accent)]"
-                            aria-label="Ghost overlay opacity slider"
-                        />
-                    </div>
-                )}
+                <span className="text-[10px] font-mono text-[var(--color-peach)] uppercase tracking-wider">
+                    {currentAngle === 'front' ? 'Angle 1 of 3 (Front)' : currentAngle === 'left_45' ? 'Angle 2 of 3 (Left)' : 'Angle 3 of 3 (Right)'}
+                </span>
             </div>
         </div>
     );

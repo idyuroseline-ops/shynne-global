@@ -1,11 +1,11 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
-import { Camera, ChevronRight, RefreshCw, AlertCircle, Sparkles, ArrowRight, ShieldCheck, Droplets, Sun, Moon, Info, MapPin, TrendingDown, Activity, Sliders } from 'lucide-react';
+import { Camera, ChevronRight, RefreshCw, AlertCircle, Sparkles, ArrowRight, ShieldCheck, Droplets, Sun, Moon, Info, MapPin, TrendingDown, Activity, Sliders, Check, Eye, EyeOff, RotateCcw } from 'lucide-react';
 import { GhostCameraOverlay, ScanAngle } from './ghost-camera-overlay';
 import { MetricDeltas } from '@/shared/types/scan-progress';
 
-type FlowStage = 'ready' | 'scanning_front' | 'scanning_left' | 'scanning_right' | 'analyzing' | 'results';
+type FlowStage = 'ready' | 'scanning_front' | 'scanning_left' | 'scanning_right' | 'review' | 'analyzing' | 'results';
 
 interface SkincareIngredient {
     name: string;
@@ -16,6 +16,32 @@ interface SkincareIngredient {
 
 export interface ScanAnalysisResult {
     confidenceScore?: string;
+    hyperpigmentation_index?: number;
+    hyperpigmentation_regions?: Array<{
+        id: string;
+        label: string;
+        type: string;
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+        severity?: string;
+        note?: string;
+    }>;
+    active_lesions?: Array<{
+        id: string;
+        label: string;
+        type: string;
+        x: number;
+        y: number;
+        width: number;
+        height: number;
+        severity?: string;
+        note?: string;
+    }>;
+    barrier_health_status?: string;
+    active_lesion_count?: number;
+    recommended_ingredients?: string[];
     skinType?: {
         friendlyName?: string;
         simpleSummary?: string;
@@ -107,6 +133,10 @@ export function AIScanPage() {
         right: false,
     });
     const [analyzingProgress, setAnalyzingProgress] = useState(0);
+    const [countdown, setCountdown] = useState<number | null>(null);
+    const [retakeTarget, setRetakeTarget] = useState<'front' | 'left' | 'right' | null>(null);
+    const [showVisualMap, setShowVisualMap] = useState<boolean>(true);
+    const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
 
     const [capturedSnapshots, setCapturedSnapshots] = useState<{
         front: string | null;
@@ -272,58 +302,124 @@ export function AIScanPage() {
         };
     }, [stopCamera]);
 
-    // Continuous Guided Scan Loop: Front -> Left -> Right -> Analyze
+    const handleRetakeAngle = async (angle: 'front' | 'left' | 'right') => {
+        setRetakeTarget(angle);
+        setCountdown(null);
+        if (viewfinderRef.current) {
+            viewfinderRef.current.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        try {
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } },
+                    audio: false,
+                });
+                streamRef.current = stream;
+                setMediaStream(stream);
+                setCameraActive(true);
+            }
+        } catch (err) {
+            console.warn('Camera access error:', err);
+        }
+        setFlowStage(angle === 'front' ? 'scanning_front' : angle === 'left' ? 'scanning_left' : 'scanning_right');
+    };
+
+    // Step-by-step 3-second countdown scanning loop: Front -> Left -> Right -> Review
     useEffect(() => {
         let timer: NodeJS.Timeout;
 
         if (flowStage === 'scanning_front') {
-            setGuidancePrompt('Camera live · Look straight ahead.');
+            setGuidancePrompt('Align your face in the oval.');
+            setCountdown(null);
+
             timer = setTimeout(() => {
-                setGuidancePrompt('Hold still for front scan…');
+                setCountdown(3);
                 timer = setTimeout(() => {
-                    const snap = captureCompressedSnapshot();
-                    if (snap) {
-                        setUserSnapshot(snap);
-                        latestSnapshotsRef.current.front = snap;
-                        setCapturedSnapshots((prev) => ({ ...prev, front: snap }));
-                    }
-                    setCapturedAngles((prev) => ({ ...prev, front: true }));
-                    setFlowStage('scanning_left');
-                }, 1600);
-            }, 2200);
+                    setCountdown(2);
+                    timer = setTimeout(() => {
+                        setCountdown(1);
+                        timer = setTimeout(() => {
+                            setCountdown(null);
+                            const snap = captureCompressedSnapshot();
+                            if (snap) {
+                                setUserSnapshot(snap);
+                                latestSnapshotsRef.current.front = snap;
+                                setCapturedSnapshots((prev) => ({ ...prev, front: snap }));
+                            }
+                            setCapturedAngles((prev) => ({ ...prev, front: true }));
+
+                            if (retakeTarget === 'front') {
+                                setRetakeTarget(null);
+                                stopCamera();
+                                setFlowStage('review');
+                            } else {
+                                setFlowStage('scanning_left');
+                            }
+                        }, 900);
+                    }, 1000);
+                }, 1000);
+            }, 1400);
         } else if (flowStage === 'scanning_left') {
-            setGuidancePrompt('Turn slightly left.');
+            setGuidancePrompt('Turn slightly left (45°).');
+            setCountdown(null);
+
             timer = setTimeout(() => {
-                setGuidancePrompt('Hold still…');
+                setCountdown(3);
                 timer = setTimeout(() => {
-                    const snap = captureCompressedSnapshot();
-                    if (snap) {
-                        latestSnapshotsRef.current.left = snap;
-                        setCapturedSnapshots((prev) => ({ ...prev, left: snap }));
-                    }
-                    setCapturedAngles((prev) => ({ ...prev, left: true }));
-                    setFlowStage('scanning_right');
-                }, 1600);
-            }, 2000);
+                    setCountdown(2);
+                    timer = setTimeout(() => {
+                        setCountdown(1);
+                        timer = setTimeout(() => {
+                            setCountdown(null);
+                            const snap = captureCompressedSnapshot();
+                            if (snap) {
+                                latestSnapshotsRef.current.left = snap;
+                                setCapturedSnapshots((prev) => ({ ...prev, left: snap }));
+                            }
+                            setCapturedAngles((prev) => ({ ...prev, left: true }));
+
+                            if (retakeTarget === 'left') {
+                                setRetakeTarget(null);
+                                stopCamera();
+                                setFlowStage('review');
+                            } else {
+                                setFlowStage('scanning_right');
+                            }
+                        }, 900);
+                    }, 1000);
+                }, 1000);
+            }, 1400);
         } else if (flowStage === 'scanning_right') {
-            setGuidancePrompt('Now turn slightly right.');
+            setGuidancePrompt('Now turn slightly right (45°).');
+            setCountdown(null);
+
             timer = setTimeout(() => {
-                setGuidancePrompt('Hold still…');
+                setCountdown(3);
                 timer = setTimeout(() => {
-                    const snap = captureCompressedSnapshot();
-                    if (snap) {
-                        latestSnapshotsRef.current.right = snap;
-                        setCapturedSnapshots((prev) => ({ ...prev, right: snap }));
-                    }
-                    setCapturedAngles((prev) => ({ ...prev, right: true }));
-                    stopCamera();
-                    setFlowStage('analyzing');
-                }, 1600);
-            }, 2000);
+                    setCountdown(2);
+                    timer = setTimeout(() => {
+                        setCountdown(1);
+                        timer = setTimeout(() => {
+                            setCountdown(null);
+                            const snap = captureCompressedSnapshot();
+                            if (snap) {
+                                latestSnapshotsRef.current.right = snap;
+                                setCapturedSnapshots((prev) => ({ ...prev, right: snap }));
+                            }
+                            setCapturedAngles((prev) => ({ ...prev, right: true }));
+                            setRetakeTarget(null);
+                            stopCamera();
+                            setFlowStage('review');
+                        }, 900);
+                    }, 1000);
+                }, 1000);
+            }, 1400);
         }
 
-        return () => clearTimeout(timer);
-    }, [flowStage, stopCamera, captureCompressedSnapshot]);
+        return () => {
+            clearTimeout(timer);
+        };
+    }, [flowStage, retakeTarget, stopCamera, captureCompressedSnapshot]);
 
     // Send multi-angle scan data to analysis engine
     useEffect(() => {
@@ -505,7 +601,7 @@ export function AIScanPage() {
                                 >
                                     <span
                                         className={`w-1.5 h-1.5 rounded-full ${
-                                            cameraActive || userSnapshot ? 'bg-[var(--color-action-accent)] animate-pulse' : 'bg-emerald-500 animate-pulse'
+                                            cameraActive || userSnapshot ? 'bg-[var(--color-action-accent)] animate-pulse' : 'bg-[var(--color-peach)] animate-pulse'
                                         }`}
                                     />
                                     {cameraActive ? 'Camera Live' : userSnapshot ? 'Your Portrait' : 'Tap to Scan'}
@@ -554,11 +650,10 @@ export function AIScanPage() {
                                     }`}
                                 />
 
-                                {/* 1.5. Ghost Overlay & Real-Time Luminance Engine (Day 2+ Check-in) */}
-                                {cameraActive && flowStage !== 'results' && (
+                                {/* 1.5. Clean Camera Viewfinder with 3-Second Countdown & Pose Guide */}
+                                {cameraActive && flowStage !== 'results' && flowStage !== 'review' && (
                                     <GhostCameraOverlay
                                         videoRef={videoRef}
-                                        baselineImageUrl={baselineImageUrl}
                                         currentAngle={
                                             flowStage === 'scanning_left'
                                                 ? 'left_45'
@@ -566,18 +661,263 @@ export function AIScanPage() {
                                                 ? 'right_45'
                                                 : 'front'
                                         }
+                                        countdown={countdown}
                                         dayNumber={selectedDayNumber}
                                         isActive={cameraActive}
                                     />
                                 )}
 
-                                {/* 2. User's captured snapshot (Displayed after scan is complete) */}
+                                {/* 1.8. 3-Angle Confirmation Review Tray (M4) */}
+                                {flowStage === 'review' && (
+                                    <div className="absolute inset-0 bg-[#181312] p-4 sm:p-6 flex flex-col justify-between z-30 select-none">
+                                        <div className="flex items-center justify-between border-b border-white/10 pb-3">
+                                            <div className="flex items-center gap-2">
+                                                <div className="w-2 h-2 rounded-full bg-[var(--color-peach)] animate-pulse" />
+                                                <span className="font-serif text-base sm:text-lg text-white font-normal">
+                                                    Review Your 3 Photo Angles
+                                                </span>
+                                            </div>
+                                            <span className="text-[10px] font-mono text-[var(--color-peach)] uppercase tracking-wider">
+                                                Step 2 of 2: Confirm
+                                            </span>
+                                        </div>
+
+                                        {/* 3 Photos Grid */}
+                                        <div className="grid grid-cols-3 gap-2.5 sm:gap-4 my-auto">
+                                            {/* Front Angle */}
+                                            <div className="relative rounded-2xl overflow-hidden border border-white/15 bg-black flex flex-col shadow-md">
+                                                <div className="aspect-[3/4] w-full overflow-hidden bg-black/60">
+                                                    <img
+                                                        src={capturedSnapshots.front || '/images/scan-before-wide.jpg'}
+                                                        alt="Front Angle Snapshot"
+                                                        className="w-full h-full object-cover"
+                                                    />
+                                                </div>
+                                                <div className="p-2 sm:p-2.5 bg-black/90 flex items-center justify-between text-[10px] font-mono border-t border-white/10">
+                                                    <span className="text-white font-bold">1. Front</span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleRetakeAngle('front')}
+                                                        className="text-[var(--color-peach)] hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
+                                                    >
+                                                        <RotateCcw className="w-3 h-3" />
+                                                        <span>Retake</span>
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            {/* Left 45 Angle */}
+                                            <div className="relative rounded-2xl overflow-hidden border border-white/15 bg-black flex flex-col shadow-md">
+                                                <div className="aspect-[3/4] w-full overflow-hidden bg-black/60">
+                                                    <img
+                                                        src={capturedSnapshots.left || '/images/scan-before-wide.jpg'}
+                                                        alt="Left 45 Profile Snapshot"
+                                                        className="w-full h-full object-cover"
+                                                    />
+                                                </div>
+                                                <div className="p-2 sm:p-2.5 bg-black/90 flex items-center justify-between text-[10px] font-mono border-t border-white/10">
+                                                    <span className="text-white font-bold">2. Left 45°</span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleRetakeAngle('left')}
+                                                        className="text-[var(--color-peach)] hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
+                                                    >
+                                                        <RotateCcw className="w-3 h-3" />
+                                                        <span>Retake</span>
+                                                    </button>
+                                                </div>
+                                            </div>
+
+                                            {/* Right 45 Angle */}
+                                            <div className="relative rounded-2xl overflow-hidden border border-white/15 bg-black flex flex-col shadow-md">
+                                                <div className="aspect-[3/4] w-full overflow-hidden bg-black/60">
+                                                    <img
+                                                        src={capturedSnapshots.right || '/images/scan-before-wide.jpg'}
+                                                        alt="Right 45 Profile Snapshot"
+                                                        className="w-full h-full object-cover"
+                                                    />
+                                                </div>
+                                                <div className="p-2 sm:p-2.5 bg-black/90 flex items-center justify-between text-[10px] font-mono border-t border-white/10">
+                                                    <span className="text-white font-bold">3. Right 45°</span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => handleRetakeAngle('right')}
+                                                        className="text-[var(--color-peach)] hover:text-white flex items-center gap-1 cursor-pointer transition-colors"
+                                                    >
+                                                        <RotateCcw className="w-3 h-3" />
+                                                        <span>Retake</span>
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {/* Action Bar */}
+                                        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-white/10">
+                                            <button
+                                                type="button"
+                                                onClick={resetScan}
+                                                className="w-full sm:w-auto py-2 px-4 rounded-full border border-white/20 text-white/70 hover:text-white text-xs font-mono transition-all text-center"
+                                            >
+                                                Restart Scan
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => setFlowStage('analyzing')}
+                                                className="w-full sm:w-auto py-2.5 px-6 rounded-full bg-[var(--color-action-accent)] text-[#181312] font-mono text-xs font-bold hover:bg-white transition-all flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+                                            >
+                                                <Sparkles className="w-4 h-4" />
+                                                <span>Looks Good — Analyze My Skin</span>
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                {/* 2. User's captured snapshot with Interactive Labeled Skin Concern Overlay (M4) */}
                                 {flowStage === 'results' && userSnapshot ? (
-                                    <img
-                                        src={userSnapshot}
-                                        alt="Your scanned face"
-                                        className="w-full h-full object-cover object-center"
-                                    />
+                                    <div className="relative w-full h-full">
+                                        <img
+                                            src={userSnapshot}
+                                            alt="Your scanned face"
+                                            className="w-full h-full object-cover object-center"
+                                        />
+
+                                        {/* Visual Skin Concern Map Toggle Button */}
+                                        <div className="absolute top-3 right-3 z-30">
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowVisualMap(!showVisualMap)}
+                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-black/75 backdrop-blur-md border border-white/20 text-white text-[10px] font-mono hover:bg-black transition-all shadow-md cursor-pointer"
+                                            >
+                                                {showVisualMap ? (
+                                                    <>
+                                                        <Eye className="w-3 h-3 text-[var(--color-peach)]" />
+                                                        <span>Skin Map: ON</span>
+                                                    </>
+                                                ) : (
+                                                    <>
+                                                        <EyeOff className="w-3 h-3 text-white/50" />
+                                                        <span>Clean Face</span>
+                                                    </>
+                                                )}
+                                            </button>
+                                        </div>
+
+                                        {/* Dynamic Interactive Labeled Skin Concern Regions */}
+                                        {showVisualMap && (
+                                            <div className="absolute inset-0 z-20 pointer-events-auto">
+                                                {(() => {
+                                                    const regionsToDisplay = [
+                                                        ...(scanResult?.hyperpigmentation_regions || [
+                                                            {
+                                                                id: 'hp-1',
+                                                                label: 'Cheek Melasma Patch',
+                                                                type: 'hyperpigmentation',
+                                                                x: 28,
+                                                                y: 42,
+                                                                width: 18,
+                                                                height: 16,
+                                                                severity: 'moderate',
+                                                                note: 'Post-inflammatory pigment mark from past breakout',
+                                                            },
+                                                        ]),
+                                                        ...(scanResult?.active_lesions || [
+                                                            {
+                                                                id: 'ls-1',
+                                                                label: 'Active Papule',
+                                                                type: 'lesion',
+                                                                x: 64,
+                                                                y: 48,
+                                                                width: 10,
+                                                                height: 10,
+                                                                severity: 'moderate',
+                                                                note: 'Active surface blemish; needs gentle calming Centella care',
+                                                            },
+                                                            {
+                                                                id: 'ls-2',
+                                                                label: 'Barrier Redness Zone',
+                                                                type: 'barrier_redness',
+                                                                x: 22,
+                                                                y: 46,
+                                                                width: 22,
+                                                                height: 16,
+                                                                severity: 'mild',
+                                                                note: 'Sensitized cheek area experiencing moisture evaporation',
+                                                            },
+                                                        ]),
+                                                    ];
+
+                                                    return regionsToDisplay.map((reg) => {
+                                                        const isSelected = selectedRegionId === reg.id;
+                                                        const borderStyle =
+                                                            reg.type === 'hyperpigmentation'
+                                                                ? 'border-[var(--color-peach)] bg-[var(--color-peach)]/25 text-[var(--color-peach)]'
+                                                                : reg.type === 'lesion'
+                                                                ? 'border-[var(--color-blush)] bg-[var(--color-blush)]/30 text-[var(--color-blush)]'
+                                                                : 'border-[var(--color-sage)] bg-[var(--color-sage)]/25 text-[var(--color-sage)]';
+
+                                                        return (
+                                                            <div
+                                                                key={reg.id}
+                                                                onClick={() => setSelectedRegionId(isSelected ? null : reg.id)}
+                                                                style={{
+                                                                    left: `${reg.x}%`,
+                                                                    top: `${reg.y}%`,
+                                                                    width: `${Math.max(reg.width, 10)}%`,
+                                                                    height: `${Math.max(reg.height, 10)}%`,
+                                                                }}
+                                                                className={`absolute border-2 rounded-xl transition-all cursor-pointer ${borderStyle} ${
+                                                                    isSelected
+                                                                        ? 'ring-2 ring-[var(--color-peach)] scale-105 shadow-[0_0_20px_rgba(232,154,127,0.5)]'
+                                                                        : 'hover:scale-102 opacity-90'
+                                                                }`}
+                                                            >
+                                                                {/* Label Pill */}
+                                                                <span className="absolute -top-6 left-0 bg-[var(--color-espresso)]/95 backdrop-blur-md text-[9px] font-mono px-2 py-0.5 rounded text-[var(--color-ivory)] flex items-center gap-1.5 border border-[var(--color-border)]/40 whitespace-nowrap shadow-md">
+                                                                    <span
+                                                                        className={`w-1.5 h-1.5 rounded-full ${
+                                                                            reg.type === 'hyperpigmentation'
+                                                                                ? 'bg-[var(--color-peach)]'
+                                                                                : reg.type === 'lesion'
+                                                                                ? 'bg-[var(--color-blush)]'
+                                                                                : 'bg-[var(--color-sage)]'
+                                                                        }`}
+                                                                    />
+                                                                    <span>{reg.label}</span>
+                                                                </span>
+
+                                                                {/* Detailed Popover when clicked */}
+                                                                {isSelected && (
+                                                                    <div className="absolute top-full left-0 mt-2 z-40 w-52 sm:w-60 bg-[var(--color-espresso)] border border-[var(--color-border)]/40 rounded-2xl p-3 shadow-2xl text-left pointer-events-auto">
+                                                                        <div className="flex items-center justify-between mb-1">
+                                                                            <span className="text-[11px] font-serif font-bold text-white">
+                                                                                {reg.label}
+                                                                            </span>
+                                                                            <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-white/70 uppercase">
+                                                                                {reg.severity || 'Detected'}
+                                                                            </span>
+                                                                        </div>
+                                                                        <p className="text-[10px] font-sans text-white/80 leading-snug m-0 mb-2">
+                                                                            {reg.note || 'Identified skin feature during vision calibration.'}
+                                                                        </p>
+                                                                        <div className="pt-1.5 border-t border-white/10 text-[9.5px] font-mono text-[var(--color-peach)] flex items-center gap-1">
+                                                                            <span>Target Active:</span>
+                                                                            <span className="text-white font-bold">
+                                                                                {reg.type === 'hyperpigmentation'
+                                                                                    ? 'Azelaic Acid 10%'
+                                                                                    : reg.type === 'lesion'
+                                                                                    ? 'Zinc + Centella'
+                                                                                    : 'Ceramide Complex'}
+                                                                            </span>
+                                                                        </div>
+                                                                    </div>
+                                                                )}
+                                                            </div>
+                                                        );
+                                                    });
+                                                })()}
+                                            </div>
+                                        )}
+                                    </div>
                                 ) : !cameraActive && userSnapshot ? (
                                     <img
                                         src={userSnapshot}
@@ -610,25 +950,7 @@ export function AIScanPage() {
                                     </div>
                                 ) : null}
 
-                                {/* Subtle Luxury Face Outline (Warm hairline oval guide) */}
-                                {(flowStage === 'ready' ||
-                                    flowStage === 'scanning_front' ||
-                                    flowStage === 'scanning_left' ||
-                                    flowStage === 'scanning_right') && (
-                                    <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-10">
-                                        <div
-                                            className={`w-[58%] h-[74%] rounded-[50%] border-[1.5px] transition-all duration-700 relative flex items-center justify-center ${
-                                                guidancePrompt.includes('Hold still')
-                                                    ? 'border-[var(--color-action-accent)] shadow-[0_0_28px_rgba(232,154,127,0.4)]'
-                                                    : 'border-white/60 shadow-[0_0_20px_rgba(255,255,255,0.15)]'
-                                            }`}
-                                        >
-                                            {/* Alignment notches */}
-                                            <span className="absolute top-0 left-1/2 -translate-x-1/2 w-4 h-[1.5px] bg-white/70" />
-                                            <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-4 h-[1.5px] bg-white/70" />
-                                        </div>
-                                    </div>
-                                )}
+
 
                                 {/* Continuous Guided Scan Pose Prompts */}
                                 {(flowStage === 'scanning_front' ||
@@ -709,23 +1031,7 @@ export function AIScanPage() {
                                     </div>
                                 )}
 
-                                {/* Results Mapped Portrait Overlays (Positioned cleanly on the user's face) */}
-                                {flowStage === 'results' && (
-                                    <div className="absolute inset-0 pointer-events-none z-10">
-                                        <div className="absolute top-[22%] left-[16%] sm:left-[20%] bg-[#201815]/90 backdrop-blur-md text-white text-[9px] font-mono px-2.5 py-1 rounded-md border border-white/20 shadow-md flex items-center gap-1.5">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-action-accent)]" />
-                                            <span>Forehead: Balanced Lipids</span>
-                                        </div>
-                                        <div className="absolute top-[44%] right-[10%] sm:right-[15%] bg-[#201815]/90 backdrop-blur-md text-white text-[9px] font-mono px-2.5 py-1 rounded-md border border-white/20 shadow-md flex items-center gap-1.5">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-action-accent)]" />
-                                            <span>Cheeks: Surface Dehydration</span>
-                                        </div>
-                                        <div className="absolute bottom-[22%] left-[24%] sm:left-[28%] bg-[#201815]/90 backdrop-blur-md text-white text-[9px] font-mono px-2.5 py-1 rounded-md border border-white/20 shadow-md flex items-center gap-1.5">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-action-accent)]" />
-                                            <span>Barrier Health: 78% Resilient</span>
-                                        </div>
-                                    </div>
-                                )}
+                                {/* Results Mapped Portrait Overlays (Handled interactively above) */}
 
                                 {/* Top Viewfinder Telemetry Bar */}
                                 <div className="absolute top-3 inset-x-3 flex items-center justify-between z-20 pointer-events-none">
@@ -755,7 +1061,58 @@ export function AIScanPage() {
 
                             {/* RIGHT: Skincare Intelligence & Control Panel */}
                             <div className="lg:col-span-5 flex flex-col justify-between h-full">
-                                {flowStage !== 'results' ? (
+                                {flowStage === 'review' ? (
+                                    /* REVIEW STAGE (M4) */
+                                    <div>
+                                        <span className="font-mono text-[10px] font-semibold tracking-[0.22em] uppercase text-[var(--color-action-accent)] block mb-2">
+                                            Stage 02 &middot; 3-Angle Confirmation
+                                        </span>
+
+                                        <h3 className="font-serif text-[28px] sm:text-[34px] font-normal leading-[1.12] text-[var(--color-text-primary)] mb-3">
+                                            Confirm your captures.
+                                        </h3>
+
+                                        <p className="font-sans text-xs sm:text-[13.5px] text-[var(--color-text-secondary)] leading-relaxed mb-6 font-normal">
+                                            Check that your face is centered and clearly visible across all 3 angles. If you blinked or moved, tap <strong>Retake</strong> on any photo.
+                                        </p>
+
+                                        {/* Status Checklist */}
+                                        <div className="space-y-2.5 mb-6">
+                                            <div className="flex items-center justify-between p-3 rounded-2xl bg-white border border-[#e8dcd2]">
+                                                <div className="flex items-center gap-2">
+                                                    <Check className="w-4 h-4 text-[var(--color-forest)]" />
+                                                    <span className="text-xs font-mono text-[var(--color-espresso)] font-bold">1. Front Portrait</span>
+                                                </div>
+                                                <span className="text-[10px] font-mono text-[var(--color-forest)] bg-[var(--color-success-bg)] px-2 py-0.5 rounded-full border border-[var(--color-forest)]/20">Captured</span>
+                                            </div>
+                                            <div className="flex items-center justify-between p-3 rounded-2xl bg-white border border-[#e8dcd2]">
+                                                <div className="flex items-center gap-2">
+                                                    <Check className="w-4 h-4 text-[var(--color-forest)]" />
+                                                    <span className="text-xs font-mono text-[var(--color-espresso)] font-bold">2. Left 45° Profile</span>
+                                                </div>
+                                                <span className="text-[10px] font-mono text-[var(--color-forest)] bg-[var(--color-success-bg)] px-2 py-0.5 rounded-full border border-[var(--color-forest)]/20">Captured</span>
+                                            </div>
+                                            <div className="flex items-center justify-between p-3 rounded-2xl bg-white border border-[#e8dcd2]">
+                                                <div className="flex items-center gap-2">
+                                                    <Check className="w-4 h-4 text-[var(--color-forest)]" />
+                                                    <span className="text-xs font-mono text-[var(--color-espresso)] font-bold">3. Right 45° Profile</span>
+                                                </div>
+                                                <span className="text-[10px] font-mono text-[var(--color-forest)] bg-[var(--color-success-bg)] px-2 py-0.5 rounded-full border border-[var(--color-forest)]/20">Captured</span>
+                                            </div>
+                                        </div>
+
+                                        {/* Main Confirm Button */}
+                                        <button
+                                            type="button"
+                                            onClick={() => setFlowStage('analyzing')}
+                                            className="w-full py-4 px-6 rounded-full bg-[#201815] text-[#fbf7f4] font-medium text-xs sm:text-sm tracking-wide transition-all hover:bg-black shadow-lg flex items-center justify-center gap-2 cursor-pointer"
+                                        >
+                                            <Sparkles className="w-4 h-4 text-[var(--color-action-accent)]" />
+                                            <span>Confirm &amp; Run AI Diagnosis</span>
+                                            <ChevronRight className="w-4 h-4 text-[var(--color-action-accent)]" />
+                                        </button>
+                                    </div>
+                                ) : flowStage !== 'results' ? (
                                     /* CAMERA / SCANNING STATE */
                                     <div>
                                         <span className="font-mono text-[10px] font-semibold tracking-[0.22em] uppercase text-[var(--color-text-muted)] block mb-2">
@@ -968,7 +1325,7 @@ export function AIScanPage() {
                                                 {/* Morning */}
                                                 <div className="p-3.5 rounded-[16px] bg-white border border-[#f0e6e0]">
                                                     <div className="flex items-center gap-1.5 font-mono text-[10.5px] font-bold text-[var(--color-espresso)] mb-2 uppercase">
-                                                        <Sun className="w-3.5 h-3.5 text-amber-600" />
+                                                        <Sun className="w-3.5 h-3.5 text-[var(--color-peach)]" />
                                                         <span>Morning: Quench &amp; Shield</span>
                                                     </div>
                                                     <ol className="font-sans text-xs space-y-1.5 pl-4 list-decimal text-[var(--color-text-secondary)]">
@@ -1042,7 +1399,7 @@ export function AIScanPage() {
                                                         <Sparkles className="w-3 h-3 text-[var(--color-peach)]" />
                                                         Day {selectedDayNumber} Progress vs Baseline
                                                     </span>
-                                                    <span className="text-[10px] font-mono bg-emerald-500/20 text-emerald-300 px-2 py-0.5 rounded-full border border-emerald-500/30">
+                                                    <span className="text-[10px] font-mono bg-[var(--color-sage)]/20 text-[var(--color-sage)] px-2 py-0.5 rounded-full border border-[var(--color-sage)]/30">
                                                         Calibrated
                                                     </span>
                                                 </div>
@@ -1057,7 +1414,7 @@ export function AIScanPage() {
                                                     </div>
                                                     <div className="bg-white/10 p-2.5 rounded-xl">
                                                         <span className="text-[10px] text-white/60 block">Barrier Status</span>
-                                                        <span className="font-bold text-emerald-300 truncate block">
+                                                        <span className="font-bold text-[var(--color-sage)] truncate block">
                                                             {metricDeltas.barrierStatusChange.label || 'Mildly Impaired ➔ Restored'}
                                                         </span>
                                                     </div>

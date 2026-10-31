@@ -5,8 +5,13 @@
   --color-dark-bg: #181312;
   --color-surface: #231a18;
   --color-ivory: #fcf9f5;
-  --color-peach: #e28c72;
-  --color-action-accent: #f0957d;
+  --color-peach: #e89a7f;
+  --color-blush: #f6ddd7;
+  --color-peach-soft: #f8cdbb;
+  --color-forest: #173c2e;
+  --color-sage: #a7b69b;
+  --color-border: #dfcfc8;
+  --color-action-accent: #e89a7f;
   --background: #181312;
   --foreground: #f8f1e8;
 }
