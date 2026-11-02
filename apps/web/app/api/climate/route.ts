@@ -68,12 +68,16 @@ export async function GET(req: NextRequest) {
 
             // 1. Try IP geolocation service
             try {
-                // If forwarded IP exists, check that; otherwise query general endpoint
+                // If forwarded IP exists, validate strictly against IPv4/IPv6 regex to prevent SSRF
                 const forwarded = req.headers.get('x-forwarded-for');
-                const clientIp = forwarded ? forwarded.split(',')[0].trim() : '';
-                const isLocal = !clientIp || clientIp === '::1' || clientIp.startsWith('127.') || clientIp.startsWith('192.168.');
+                const rawIp = forwarded ? forwarded.split(',')[0].trim() : '';
+                const IPV4_REGEX = /^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+                const IPV6_REGEX = /^[0-9a-fA-F:]{2,39}$/;
+                const clientIp = (IPV4_REGEX.test(rawIp) || IPV6_REGEX.test(rawIp)) ? rawIp : '';
 
-                const ipUrl = isLocal ? 'http://ip-api.com/json' : `http://ip-api.com/json/${clientIp}`;
+                const isLocal = !clientIp || clientIp === '::1' || clientIp.startsWith('127.') || clientIp.startsWith('192.168.') || clientIp.startsWith('10.');
+
+                const ipUrl = isLocal ? 'http://ip-api.com/json' : `http://ip-api.com/json/${encodeURIComponent(clientIp)}`;
                 const ipRes = await fetch(ipUrl, { signal: AbortSignal.timeout(3000) });
 
                 if (ipRes.ok) {

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
     ShieldCheck,
     CheckCircle2,
@@ -36,11 +37,15 @@ import {
     correlateRegimenWithDeltas,
 } from '@shynne/types';
 
-export default function AdminTrainingStudioPage() {
+function AdminTrainingStudioContent() {
+    const searchParams = useSearchParams();
+    const evaluatorParam = searchParams.get('evaluator');
+    const cohortParam = searchParams.get('cohort');
+
     const [scans, setScans] = useState<ScanRecord[]>([]);
     const [selectedScanId, setSelectedScanId] = useState<string>('');
     const [filter, setFilter] = useState<'all' | 'verified' | 'pending'>('all');
-    const [cohortFilter, setCohortFilter] = useState<string>('all');
+    const [cohortFilter, setCohortFilter] = useState<string>(cohortParam || 'all');
     const [isLoading, setIsLoading] = useState<boolean>(true);
     const [isSaving, setIsSaving] = useState<boolean>(false);
     const [statusMessage, setStatusMessage] = useState<string | null>(null);
@@ -94,15 +99,42 @@ export default function AdminTrainingStudioPage() {
         }
     };
 
-    // Fetch all trainer profiles
+    // Fetch all trainer profiles and bind URL evaluator if provided
     const loadTrainers = async () => {
         try {
             const res = await fetch('/api/trainers');
             const json = await res.json();
-            if (json?.data?.length > 0) {
-                setTrainers(json.data);
-                // Auto-select first trainer if none active
-                if (!activeTrainer) setActiveTrainer(json.data[0]);
+            const fetchedTrainers: TrainerProfile[] = json?.data || [];
+
+            if (evaluatorParam) {
+                const match = fetchedTrainers.find((t) => t.name.toLowerCase() === evaluatorParam.toLowerCase());
+                if (match) {
+                    setTrainers(fetchedTrainers);
+                    setActiveTrainer(match);
+                } else {
+                    const initials = evaluatorParam
+                        .split(' ')
+                        .map((n) => n[0])
+                        .join('')
+                        .slice(0, 2)
+                        .toUpperCase();
+                    const sessionTrainer: TrainerProfile = {
+                        id: `eval_${Date.now()}`,
+                        name: evaluatorParam,
+                        role: 'Clinical Reviewer',
+                        initials: initials || 'EV',
+                        color: 'bg-[var(--color-peach)]',
+                        cohortTags: cohortParam ? [cohortParam] : ['General'],
+                        isActive: true,
+                        createdAt: new Date().toISOString(),
+                    };
+                    const merged = [sessionTrainer, ...fetchedTrainers];
+                    setTrainers(merged);
+                    setActiveTrainer(sessionTrainer);
+                }
+            } else if (fetchedTrainers.length > 0) {
+                setTrainers(fetchedTrainers);
+                if (!activeTrainer) setActiveTrainer(fetchedTrainers[0]);
             }
         } catch (err) {
             console.error('Failed to load trainers:', err);
@@ -940,5 +972,13 @@ export default function AdminTrainingStudioPage() {
                 </aside>
             </div>
         </div>
+    );
+}
+
+export default function AdminTrainingStudioPage() {
+    return (
+        <Suspense fallback={<div className="min-h-screen flex items-center justify-center font-mono text-xs text-white/50">Loading Training Studio...</div>}>
+            <AdminTrainingStudioContent />
+        </Suspense>
     );
 }

@@ -1,8 +1,19 @@
 import { NextResponse } from 'next/server';
-import { getAllTraineeSessions, createTraineeSession } from '@shynne/database';
+import { getAllTraineeSessions, createTraineeSession, getTraineeSessionByToken } from '@shynne/database';
 
-export async function GET() {
+export async function GET(request: Request) {
     try {
+        const { searchParams } = new URL(request.url);
+        const token = searchParams.get('token');
+
+        if (token) {
+            const session = await getTraineeSessionByToken(token);
+            if (!session) {
+                return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+            }
+            return NextResponse.json({ success: true, data: session });
+        }
+
         const sessions = await getAllTraineeSessions();
         return NextResponse.json({ success: true, data: sessions });
     } catch (err: any) {

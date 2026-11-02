@@ -4,6 +4,18 @@ import { CocoDatasetExport, YoloAnnotationItem } from '@/shared/types/scan-progr
 
 export async function GET(request: Request) {
     try {
+        const authHeader = request.headers.get('authorization');
+        const adminSecret = process.env.ADMIN_SECRET_KEY;
+
+        // Dataset export contains raw biometric annotations and multi-user scans.
+        // It must not be publicly accessible from the consumer web app without an authorized admin bearer token.
+        if (!adminSecret || authHeader !== `Bearer ${adminSecret}`) {
+            return NextResponse.json(
+                { error: 'Forbidden: Ground-truth dataset exports are restricted to the Clinical Admin Training Studio.' },
+                { status: 403 }
+            );
+        }
+
         const { searchParams } = new URL(request.url);
         const format = searchParams.get('format') || 'coco'; // 'coco' | 'yolo' | 'all'
         const verifiedOnly = searchParams.get('verifiedOnly') !== 'false';
