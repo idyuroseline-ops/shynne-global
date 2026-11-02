@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import './globals.css';
-import { AdminNav } from './components/admin-nav';
+import { AdminSidebarAndHeader } from './components/admin-nav';
 
 export const metadata: Metadata = {
     title: 'SHYNNE Admin | Clinical Operations & AI Training Hub',
@@ -14,11 +14,11 @@ export default function AdminRootLayout({
 }) {
     return (
         <html lang="en">
-            <body className="min-h-screen bg-[#181312] text-[#f8f1e8] antialiased">
-                <AdminNav />
-                <main>{children}</main>
+            <body className="min-h-screen bg-[#FAF8F5] text-[#1C1614] antialiased">
+                <AdminSidebarAndHeader>
+                    {children}
+                </AdminSidebarAndHeader>
             </body>
         </html>
     );
 }
-

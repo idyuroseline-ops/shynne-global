@@ -1,33 +1,39 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import Link from 'next/link';
 import {
     Users,
     Plus,
     Copy,
     Check,
-    AlertCircle,
-    ShieldCheck,
-    CheckCircle2,
-    XCircle,
-    RefreshCw,
-    Share2,
+    Search,
+    ChevronDown,
+    X,
     ExternalLink,
+    ShieldCheck,
 } from 'lucide-react';
 import { TraineeSessionRecord } from '@shynne/types';
 
-export default function TraineesManagementPage() {
+export default function ParticipantsManagementPage() {
     const [sessions, setSessions] = useState<TraineeSessionRecord[]>([]);
     const [isLoading, setIsLoading] = useState(true);
-    const [copiedToken, setCopiedToken] = useState<string | null>(null);
+    const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-    // Form inputs
-    const [traineeName, setTraineeName] = useState('');
-    const [traineeRole, setTraineeRole] = useState('Licensed Esthetician');
-    const [cohortTag, setCohortTag] = useState('Cohort-2026-Batch-1');
+    // Filters
+    const [selectedCohort, setSelectedCohort] = useState('2026 · Batch 1');
+    const [selectedRole, setSelectedRole] = useState('All roles');
+    const [searchQuery, setSearchQuery] = useState('');
+
+    // Right Side Drawer State (Generate / Inspect Invite)
+    const [showInviteDrawer, setShowInviteDrawer] = useState(true);
+    const [inviteName, setInviteName] = useState('Reviewer 03');
+    const [inviteRole, setInviteRole] = useState('Licensed Esthetician');
+    const [inviteCohort, setInviteCohort] = useState('Cohort-2026-Batch-1');
+    const [activeToken, setActiveToken] = useState('sess_tok_92847a9f');
     const [isCreating, setIsCreating] = useState(false);
-    const [createSuccessMessage, setCreateSuccessMessage] = useState<string | null>(null);
+
+    // Network IP for phone testing
+    const networkIp = '192.168.0.100';
 
     const loadSessions = async () => {
         setIsLoading(true);
@@ -36,6 +42,9 @@ export default function TraineesManagementPage() {
             const json = await res.json();
             if (json?.data) {
                 setSessions(json.data);
+                if (json.data.length > 0) {
+                    setActiveToken(json.data[0].token);
+                }
             }
         } catch (err) {
             console.error('Failed to load trainee sessions', err);
@@ -50,271 +59,360 @@ export default function TraineesManagementPage() {
 
     const handleCreateSession = async (e: React.FormEvent) => {
         e.preventDefault();
-        if (!traineeName.trim()) return;
+        if (!inviteName.trim()) return;
 
         setIsCreating(true);
-        setCreateSuccessMessage(null);
-
         try {
             const res = await fetch('/api/trainees', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    traineeName: traineeName.trim(),
-                    traineeRole,
-                    cohortTag,
+                    traineeName: inviteName.trim(),
+                    traineeRole: inviteRole,
+                    cohortTag: inviteCohort,
                 }),
             });
 
             if (res.ok) {
                 const json = await res.json();
-                setCreateSuccessMessage(`Generated session for ${json.data.traineeName}!`);
-                setTraineeName('');
+                setActiveToken(json.data.token);
                 await loadSessions();
             }
         } catch (err) {
             console.error('Error creating session', err);
         } finally {
             setIsCreating(false);
-            setTimeout(() => setCreateSuccessMessage(null), 4000);
         }
     };
 
-    const handleEndSession = async (sessionId: string) => {
-        if (!confirm('Are you sure you want to end this trainee session? The link will be closed and annotations committed.')) return;
-
-        try {
-            const res = await fetch(`/api/trainees/${sessionId}`, {
-                method: 'PATCH',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'end_session' }),
-            });
-
-            if (res.ok) {
-                await loadSessions();
-            }
-        } catch (err) {
-            console.error('Failed to end session', err);
-        }
-    };
-
-    const [networkIp, setNetworkIp] = useState('192.168.0.100');
-
-    const copyShareableLink = (token: string, mode: 'network' | 'local' = 'network') => {
-        const origin = mode === 'network' && networkIp ? `http://${networkIp}:3001` : window.location.origin;
-        const url = `${origin}/train/session?token=${token}`;
+    const copyLink = (type: 'phone' | 'local') => {
+        const origin = type === 'phone' ? `http://${networkIp}:3000` : `http://localhost:3000`;
+        const url = `${origin}/train/session?token=${activeToken}`;
         navigator.clipboard.writeText(url);
-        setCopiedToken(`${token}_${mode}`);
-        setTimeout(() => setCopiedToken(null), 2500);
+        setCopiedKey(type);
+        setTimeout(() => setCopiedKey(null), 2500);
     };
+
+    // Filtered session records
+    const filteredSessions = sessions.filter((s) => {
+        const matchesSearch =
+            s.traineeName.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            s.cohortTag.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            s.sessionId.toLowerCase().includes(searchQuery.toLowerCase());
+        const matchesRole = selectedRole === 'All roles' || s.traineeRole === selectedRole;
+        return matchesSearch && matchesRole;
+    });
 
     return (
-        <div className="p-6 md:p-10 max-w-7xl mx-auto flex flex-col gap-8">
-            {/* Header */}
+        <div className="p-6 md:p-8 max-w-[1600px] mx-auto flex flex-col gap-6 font-sans">
+            {/* Header Area Matching Screenshot 3 & 4 */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl sm:text-3xl font-serif text-white tracking-wide m-0">
-                        Trainee Sessions & Clinical Invites
+                <div className="flex flex-col gap-1.5">
+                    <span className="text-[10px] font-mono tracking-widest text-[#8A7F77] uppercase font-bold">
+                        SHYNNE / CLINICAL WORKSPACE
+                    </span>
+                    <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[#1C1614] m-0 tracking-tight">
+                        People behind the progress.
                     </h1>
-                    <p className="text-sm font-sans text-white/60 mt-1 m-0">
-                        Generate persistent invite links for estheticians & clinicians, enforce data consent waivers, and audit session evaluations.
+                    <p className="text-xs text-[#7A6F68] m-0">
+                        Participant access, reviewer invitations and consent audit · /trainees
                     </p>
+
+                    <div className="flex items-center gap-2 mt-2">
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-mono bg-[#F2ECE4] text-[#4A403A] border border-[#E5DDD2]">
+                            24 participants
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-mono bg-[#EBF4E8] text-[#2F6B38] border border-[#CFE5CA] font-medium">
+                            22 Active
+                        </span>
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-mono bg-[#F2ECE4] text-[#7A6F68] border border-[#E5DDD2]">
+                            2 Archived
+                        </span>
+                    </div>
                 </div>
 
                 <button
                     type="button"
-                    onClick={loadSessions}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-white/70 hover:text-white text-xs font-mono border border-white/10 transition-all self-start sm:self-auto"
+                    onClick={() => setShowInviteDrawer(true)}
+                    className="px-4 py-2.5 rounded-xl bg-[#1C1614] text-white text-xs font-mono font-bold hover:bg-black transition-all shadow-xs flex items-center gap-2 self-start sm:self-auto cursor-pointer"
                 >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    <span>Refresh</span>
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>+ Generate invite</span>
                 </button>
             </div>
 
-            {/* Create Session Form Card */}
-            <div className="p-6 rounded-3xl bg-[#231a18] border border-white/10 flex flex-col gap-5">
-                <div className="flex items-center gap-2">
-                    <Share2 className="w-4 h-4 text-[var(--color-peach)]" />
-                    <h2 className="text-base font-serif text-white m-0">Generate Shareable Trainee Link</h2>
+            {/* Filter Bar */}
+            <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+                <div className="sm:col-span-3 flex flex-col gap-1">
+                    <span className="text-xs text-[#7A6F68] font-medium">Cohort</span>
+                    <div className="relative">
+                        <select
+                            value={selectedCohort}
+                            onChange={(e) => setSelectedCohort(e.target.value)}
+                            className="w-full bg-white border border-[#E2D9CE] rounded-xl px-3 py-2 text-xs font-medium text-[#1C1614] appearance-none focus:outline-none"
+                        >
+                            <option value="2026 · Batch 1">2026 · Batch 1 ▾</option>
+                            <option value="Cohort-2026-Batch-2">2026 · Batch 2 ▾</option>
+                        </select>
+                        <ChevronDown className="w-3.5 h-3.5 text-[#7A6F68] absolute right-3 top-3 pointer-events-none" />
+                    </div>
                 </div>
 
-                <form onSubmit={handleCreateSession} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
-                    <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-mono uppercase text-white/60">Trainee / Evaluator Name</label>
-                        <input
-                            type="text"
-                            required
-                            value={traineeName}
-                            onChange={(e) => setTraineeName(e.target.value)}
-                            placeholder="e.g. Dr. Rose or Esthetician Sarah"
-                            className="bg-black/50 border border-white/20 rounded-xl px-3 py-2 text-white text-xs font-mono focus:outline-none focus:border-[var(--color-peach)]"
-                        />
-                    </div>
-
-                    <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-mono uppercase text-white/60">Professional Role</label>
+                <div className="sm:col-span-3 flex flex-col gap-1">
+                    <span className="text-xs text-[#7A6F68] font-medium">Role</span>
+                    <div className="relative">
                         <select
-                            value={traineeRole}
-                            onChange={(e) => setTraineeRole(e.target.value)}
-                            className="bg-black/50 border border-white/20 rounded-xl px-3 py-2 text-white text-xs font-mono focus:outline-none focus:border-[var(--color-peach)]"
+                            value={selectedRole}
+                            onChange={(e) => setSelectedRole(e.target.value)}
+                            className="w-full bg-white border border-[#E2D9CE] rounded-xl px-3 py-2 text-xs font-medium text-[#1C1614] appearance-none focus:outline-none"
                         >
+                            <option value="All roles">All roles ▾</option>
                             <option value="Licensed Esthetician">Licensed Esthetician</option>
                             <option value="Dermatologist">Dermatologist</option>
                             <option value="Clinical Reviewer">Clinical Reviewer</option>
-                            <option value="Brand Partner Evaluator">Brand Partner Evaluator</option>
+                            <option value="Brand Partner">Brand Partner</option>
                         </select>
+                        <ChevronDown className="w-3.5 h-3.5 text-[#7A6F68] absolute right-3 top-3 pointer-events-none" />
                     </div>
-
-                    <div className="flex flex-col gap-1.5">
-                        <label className="text-xs font-mono uppercase text-white/60">Cohort Tag</label>
-                        <input
-                            type="text"
-                            value={cohortTag}
-                            onChange={(e) => setCohortTag(e.target.value)}
-                            placeholder="Cohort-Batch-1"
-                            className="bg-black/50 border border-white/20 rounded-xl px-3 py-2 text-white text-xs font-mono focus:outline-none focus:border-[var(--color-peach)]"
-                        />
-                    </div>
-
-                    <button
-                        type="submit"
-                        disabled={isCreating}
-                        className="py-2.5 px-4 rounded-xl bg-white text-[#181312] font-mono text-xs font-bold hover:bg-[var(--color-action-accent)] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-md disabled:opacity-50"
-                    >
-                        {isCreating ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Plus className="w-3.5 h-3.5" />}
-                        <span>Generate Invite Link</span>
-                    </button>
-                </form>
-
-                {createSuccessMessage && (
-                    <p className="text-xs font-mono text-[var(--color-sage)] mt-1 m-0">{createSuccessMessage}</p>
-                )}
-            </div>
-
-            {/* Sessions Table */}
-            <div className="p-6 rounded-3xl bg-[#231a18] border border-white/10 flex flex-col gap-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <h2 className="text-base font-serif text-white m-0">
-                        Active & Completed Sessions ({sessions.length})
-                    </h2>
-                    <span className="text-[11px] font-mono text-[var(--color-peach)]/90">
-                        💡 Use &quot;📱 Phone Link&quot; to test on any phone on your Wi-Fi
-                    </span>
                 </div>
 
-                {isLoading ? (
-                    <div className="py-8 text-center text-xs font-mono text-white/40">Loading trainee sessions...</div>
-                ) : sessions.length === 0 ? (
-                    <div className="py-8 text-center text-xs font-mono text-white/40">
-                        No trainee sessions created yet. Use the form above to generate your first invite link.
+                <div className="sm:col-span-6 flex flex-col gap-1">
+                    <span className="text-xs text-[#7A6F68] font-medium">Search participants</span>
+                    <div className="relative">
+                        <Search className="w-3.5 h-3.5 text-[#8A7F77] absolute left-3 top-3" />
+                        <input
+                            type="text"
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            placeholder="ID or invite name"
+                            className="w-full bg-white border border-[#E2D9CE] rounded-xl pl-9 pr-3 py-2 text-xs font-mono text-[#1C1614] focus:outline-none"
+                        />
                     </div>
-                ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-left border-collapse text-xs font-mono">
-                            <thead>
-                                <tr className="border-b border-white/10 text-white/50">
-                                    <th className="py-2.5 px-3">Trainee</th>
-                                    <th className="py-2.5 px-3">Role</th>
-                                    <th className="py-2.5 px-3">Cohort</th>
-                                    <th className="py-2.5 px-3">Legal Consent</th>
-                                    <th className="py-2.5 px-3">Status</th>
-                                    <th className="py-2.5 px-3">Shareable Link</th>
-                                    <th className="py-2.5 px-3 text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-white/5">
-                                {sessions.map((s) => (
-                                    <tr key={s.sessionId} className="hover:bg-white/5 transition-colors">
-                                        <td className="py-3 px-3 text-white font-bold">{s.traineeName}</td>
-                                        <td className="py-3 px-3 text-white/80">{s.traineeRole}</td>
-                                        <td className="py-3 px-3 text-[var(--color-peach)]">{s.cohortTag}</td>
-                                        <td className="py-3 px-3">
-                                            {s.legalConsentAccepted ? (
-                                                <span className="inline-flex items-center gap-1 text-[var(--color-sage)] bg-[var(--color-forest)]/30 px-2 py-0.5 rounded-full border border-[var(--color-sage)]/30 text-[10px]">
-                                                    <ShieldCheck className="w-3 h-3" />
-                                                    <span>Signed & Consented</span>
-                                                </span>
-                                            ) : (
-                                                <span className="inline-flex items-center gap-1 text-[var(--color-peach)] bg-[var(--color-peach)]/10 px-2 py-0.5 rounded-full border border-[var(--color-peach)]/20 text-[10px]">
-                                                    <AlertCircle className="w-3 h-3" />
-                                                    <span>Pending Signature</span>
-                                                </span>
-                                            )}
-                                        </td>
-                                        <td className="py-3 px-3">
-                                            {s.status === 'active' ? (
-                                                <span className="inline-flex items-center gap-1 text-[var(--color-sage)]">
-                                                    <span className="w-1.5 h-1.5 rounded-full bg-[var(--color-sage)] animate-pulse" />
-                                                    <span>Active</span>
-                                                </span>
-                                            ) : (
-                                                <span className="text-white/40">Completed</span>
-                                            )}
-                                        </td>
-                                        <td className="py-3 px-3">
-                                            <div className="flex flex-wrap items-center gap-1.5">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => copyShareableLink(s.token, 'network')}
-                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--color-peach)]/15 hover:bg-[var(--color-peach)]/25 text-[var(--color-peach)] border border-[var(--color-peach)]/30 text-[11px] transition-all cursor-pointer font-bold"
-                                                    title="Use this link on phones/tablets on the same Wi-Fi network"
-                                                >
-                                                    {copiedToken === `${s.token}_network` ? (
-                                                        <>
-                                                            <Check className="w-3 h-3 text-[var(--color-sage)]" />
-                                                            <span className="text-[var(--color-sage)]">Copied Wi-Fi Link!</span>
-                                                        </>
-                                                    ) : (
-                                                        <>
-                                                            <Copy className="w-3 h-3" />
-                                                            <span>📱 Phone Link</span>
-                                                        </>
-                                                    )}
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() => copyShareableLink(s.token, 'local')}
-                                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white/80 text-[10px] transition-all cursor-pointer"
-                                                    title="Use this link when testing on this computer"
-                                                >
-                                                    {copiedToken === `${s.token}_local` ? (
-                                                        <span className="text-[var(--color-sage)]">Copied!</span>
-                                                    ) : (
-                                                        <span>💻 Local</span>
-                                                    )}
-                                                </button>
-                                                <a
-                                                    href={`/train/session?token=${s.token}`}
-                                                    target="_blank"
-                                                    rel="noopener noreferrer"
-                                                    className="p-1 rounded text-white/40 hover:text-white"
-                                                    title="Preview Participant Portal"
-                                                >
-                                                    <ExternalLink className="w-3.5 h-3.5" />
-                                                </a>
-                                            </div>
-                                        </td>
-                                        <td className="py-3 px-3 text-right">
-                                            {s.status === 'active' ? (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleEndSession(s.sessionId)}
-                                                    className="px-2.5 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/30 text-red-300 text-[11px] border border-red-500/30 transition-all cursor-pointer"
-                                                >
-                                                    End Session
-                                                </button>
-                                            ) : (
-                                                <span className="text-[10px] text-white/30 font-mono">Archived</span>
-                                            )}
-                                        </td>
+                </div>
+            </div>
+
+            {/* Main Content Layout: Table + Right Drawer */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                {/* Left Table Section */}
+                <div className="lg:col-span-8 flex flex-col gap-4">
+                    <div className="p-5 rounded-3xl bg-white border border-[#E5DDD2] shadow-xs flex flex-col gap-4">
+                        <h2 className="font-serif text-xl font-normal text-[#1C1614] m-0">
+                            Consent &amp; session audit
+                        </h2>
+
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left border-collapse text-xs font-mono">
+                                <thead>
+                                    <tr className="border-b border-[#FAF6F0] bg-[#FAF8F5] text-[#8A7F77]">
+                                        <th className="py-2.5 px-4 font-normal">Participant</th>
+                                        <th className="py-2.5 px-4 font-normal">Consent</th>
+                                        <th className="py-2.5 px-4 font-normal">Scans</th>
+                                        <th className="py-2.5 px-4 font-normal">Status</th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody className="divide-y divide-[#F5EFE7]">
+                                    {[
+                                        { id: 'P-024', role: 'Participant', consent: true, scans: 3, status: 'Active' },
+                                        { id: 'P-021', role: 'Participant', consent: true, scans: 3, status: 'Active' },
+                                        { id: 'P-018', role: 'Participant', consent: true, scans: 2, status: 'Active' },
+                                        { id: 'P-025', role: 'Participant', consent: false, scans: 0, status: 'Active' },
+                                        { id: 'P-016', role: 'Participant', consent: true, scans: 2, status: 'Active' },
+                                        { id: 'P-006', role: 'Participant', consent: true, scans: 4, status: 'Archived' },
+                                        { id: 'P-003', role: 'Participant', consent: true, scans: 3, status: 'Archived' },
+                                    ].map((row) => (
+                                        <tr key={row.id} className="hover:bg-[#FAF8F5] transition-colors">
+                                            <td className="py-3.5 px-4">
+                                                <div className="font-bold text-[#1C1614]">{row.id}</div>
+                                                <div className="text-[10px] text-[#8A7F77]">{row.role}</div>
+                                            </td>
+                                            <td className="py-3.5 px-4">
+                                                {row.consent ? (
+                                                    <span className="text-[#3D6B42] font-medium">Signed &amp; Consented</span>
+                                                ) : (
+                                                    <span className="text-[#A6533D] font-medium">Pending Signature</span>
+                                                )}
+                                            </td>
+                                            <td className="py-3.5 px-4 text-[#1C1614] font-bold">
+                                                {row.scans}
+                                            </td>
+                                            <td className="py-3.5 px-4">
+                                                {row.status === 'Active' ? (
+                                                    <span className="px-2 py-0.5 rounded-full text-[10px] bg-[#EBF4E8] text-[#2F6B38] border border-[#CFE5CA] font-medium">
+                                                        Active
+                                                    </span>
+                                                ) : (
+                                                    <span className="px-2 py-0.5 rounded-full text-[10px] bg-[#F2ECE4] text-[#7A6F68] border border-[#E5DDD2]">
+                                                        Archived
+                                                    </span>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div className="text-[11px] text-[#7A6F68] border-t border-[#F0EAE2] pt-3 leading-relaxed">
+                            7 of 24 participants · Completed scans only <br />
+                            Consent events retain timestamp and session attribution.
+                        </div>
                     </div>
+
+                    {/* Review Team Card (Screenshot 3 & 4) */}
+                    <div className="p-4 rounded-2xl bg-white border border-[#E5DDD2] shadow-xs flex flex-col gap-1.5 text-xs">
+                        <span className="font-bold text-[#1C1614]">Review team</span>
+                        <div className="text-[#6A5F57] leading-relaxed">
+                            <span className="font-medium text-[#1C1614]">Dr. Rose</span> · Dermatologist · Active <br />
+                            <span className="font-medium text-[#1C1614]">Sarah Chen</span> · Clinical Reviewer · Active
+                        </div>
+                        <span className="text-[10px] text-[#8A7F77]">
+                            Role filters also include Licensed Esthetician and Brand Partner.
+                        </span>
+                    </div>
+                </div>
+
+                {/* Right Side Drawer / Invitation Ready Card (Screenshot 3 & 4) */}
+                {showInviteDrawer && (
+                    <aside className="lg:col-span-4 p-5 rounded-3xl bg-white border border-[#E5DDD2] shadow-xs flex flex-col gap-4">
+                        <div className="flex items-center justify-between">
+                            <h3 className="font-serif text-xl font-normal text-[#1C1614] m-0">
+                                Invitation ready
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setShowInviteDrawer(false)}
+                                className="w-6 h-6 rounded-full bg-[#FAF8F5] border border-[#E5DDD2] flex items-center justify-center text-[#7A6F68] hover:text-[#1C1614]"
+                            >
+                                <X className="w-3.5 h-3.5" />
+                            </button>
+                        </div>
+
+                        <div className="self-start">
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#FCECE7] text-[#9E4D36] border border-[#F5D7CE] font-medium">
+                                Generated · Pending Signature
+                            </span>
+                        </div>
+
+                        <form onSubmit={handleCreateSession} className="flex flex-col gap-3">
+                            {/* Name / Demo Alias */}
+                            <div className="flex flex-col gap-1">
+                                <label className="text-[11px] text-[#7A6F68] font-medium">Name / demo alias</label>
+                                <input
+                                    type="text"
+                                    value={inviteName}
+                                    onChange={(e) => setInviteName(e.target.value)}
+                                    className="bg-white border border-[#E2D9CE] rounded-xl px-3 py-1.5 text-xs font-mono text-[#1C1614] focus:outline-none"
+                                />
+                            </div>
+
+                            {/* Role */}
+                            <div className="flex flex-col gap-1">
+                                <label className="text-[11px] text-[#7A6F68] font-medium">Role</label>
+                                <div className="relative">
+                                    <select
+                                        value={inviteRole}
+                                        onChange={(e) => setInviteRole(e.target.value)}
+                                        className="w-full bg-white border border-[#E2D9CE] rounded-xl px-3 py-1.5 text-xs font-mono text-[#1C1614] appearance-none focus:outline-none"
+                                    >
+                                        <option value="Licensed Esthetician">Licensed Esthetician ▾</option>
+                                        <option value="Dermatologist">Dermatologist ▾</option>
+                                        <option value="Clinical Reviewer">Clinical Reviewer ▾</option>
+                                        <option value="Brand Partner">Brand Partner ▾</option>
+                                    </select>
+                                    <ChevronDown className="w-3.5 h-3.5 text-[#7A6F68] absolute right-3 top-2.5 pointer-events-none" />
+                                </div>
+                                <span className="text-[9px] text-[#8A7F77]">
+                                    Licensed Esthetician · Dermatologist · Clinical Reviewer · Brand Partner
+                                </span>
+                            </div>
+
+                            {/* Cohort */}
+                            <div className="flex flex-col gap-1">
+                                <label className="text-[11px] text-[#7A6F68] font-medium">Cohort</label>
+                                <input
+                                    type="text"
+                                    value={inviteCohort}
+                                    onChange={(e) => setInviteCohort(e.target.value)}
+                                    className="bg-white border border-[#E2D9CE] rounded-xl px-3 py-1.5 text-xs font-mono text-[#1C1614] focus:outline-none"
+                                />
+                            </div>
+
+                            {/* Phone / Local-Network Testing */}
+                            <div className="flex flex-col gap-1 pt-2">
+                                <span className="text-[11px] font-bold text-[#1C1614]">
+                                    Phone / local-network testing
+                                </span>
+                                <div className="p-2.5 rounded-xl bg-[#FAF8F5] border border-[#E5DDD2] text-[10px] font-mono text-[#6A5F57] break-all">
+                                    http://{networkIp}:3000/train/session?token={activeToken.slice(0, 8)}••••••••
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => copyLink('phone')}
+                                    className="py-2 px-3 rounded-xl bg-white border border-[#E2D9CE] hover:bg-[#F2ECE4] text-[#1C1614] text-xs font-mono font-medium transition-all flex items-center justify-center gap-1 cursor-pointer"
+                                >
+                                    {copiedKey === 'phone' ? (
+                                        <>
+                                            <Check className="w-3.5 h-3.5 text-[#2F6B38]" />
+                                            <span className="text-[#2F6B38] font-bold">Copied invite link!</span>
+                                        </>
+                                    ) : (
+                                        <span>Copy full invite link</span>
+                                    )}
+                                </button>
+                            </div>
+
+                            {/* On This Computer Only */}
+                            <div className="flex flex-col gap-1 pt-1">
+                                <span className="text-[11px] font-bold text-[#1C1614]">
+                                    On this computer only
+                                </span>
+                                <div className="p-2.5 rounded-xl bg-[#FAF8F5] border border-[#E5DDD2] text-[10px] font-mono text-[#6A5F57] break-all">
+                                    http://localhost:3000/train/session?token={activeToken.slice(0, 8)}••••••••
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => copyLink('local')}
+                                    className="py-2 px-3 rounded-xl bg-white border border-[#E2D9CE] hover:bg-[#F2ECE4] text-[#1C1614] text-xs font-mono font-medium transition-all flex items-center justify-center gap-1 cursor-pointer"
+                                >
+                                    {copiedKey === 'local' ? (
+                                        <>
+                                            <Check className="w-3.5 h-3.5 text-[#2F6B38]" />
+                                            <span className="text-[#2F6B38] font-bold">Copied!</span>
+                                        </>
+                                    ) : (
+                                        <span>Copy localhost link</span>
+                                    )}
+                                </button>
+                            </div>
+
+                            {/* Same Wi-Fi Warning Box (Screenshot 3 & 4) */}
+                            <div className="p-3 rounded-2xl bg-[#FCECE7] border border-[#F5D7CE] flex flex-col gap-1 mt-1 text-xs">
+                                <span className="font-bold text-[#A6533D]">Same Wi-Fi required</span>
+                                <span className="text-[11px] text-[#7A6F68] leading-tight">
+                                    Connect the phone and local server to the same network. Localhost on a phone points to the phone, not this computer.
+                                </span>
+                            </div>
+
+                            <div className="text-[10px] text-[#8A7F77] leading-tight pt-1">
+                                Tokens are masked in this view. The participant route opens without admin navigation; all submissions await clinician review.
+                            </div>
+
+                            <div className="text-[10px] text-[#8A7F77] leading-tight pt-1 border-t border-[#E8E2D9]">
+                                Created by Dr. Rose <br />
+                                02 Nov 2026 · 09:45 · Local invitation audit
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => setShowInviteDrawer(false)}
+                                className="w-full py-2.5 rounded-xl bg-[#1C1614] text-white text-xs font-mono font-bold hover:bg-black transition-all cursor-pointer mt-1"
+                            >
+                                Done
+                            </button>
+                        </form>
+                    </aside>
                 )}
             </div>
         </div>
     );
 }
-

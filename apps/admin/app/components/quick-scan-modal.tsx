@@ -6,7 +6,6 @@ import {
     Camera,
     X,
     RefreshCw,
-    Check,
     UploadCloud,
     Sparkles,
 } from 'lucide-react';
@@ -25,7 +24,7 @@ export function QuickScanModal({ isOpen, onClose }: QuickScanModalProps) {
     const [isCameraActive, setIsCameraActive] = useState(false);
     const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
     const [capturedImage, setCapturedImage] = useState<string | null>(null);
-    const [userName, setUserName] = useState('Clinician Self-Scan');
+    const [userName, setUserName] = useState('Dr. Rose (Self-Scan)');
     const [isSaving, setIsSaving] = useState(false);
 
     useEffect(() => {
@@ -101,8 +100,8 @@ export function QuickScanModal({ isOpen, onClose }: QuickScanModalProps) {
                 body: JSON.stringify({
                     userId: userName.trim() || 'Clinician Self-Scan',
                     imageUrl: capturedImage || '/images/scan-before-wide.jpg',
-                    cohortTag: 'Lead-Clinician-Internal',
-                    routineSummary: 'Direct clinician face capture',
+                    cohortTag: '2026 · Batch 1',
+                    routineSummary: 'Direct clinician facial calibration capture',
                 }),
             });
 
@@ -122,35 +121,39 @@ export function QuickScanModal({ isOpen, onClose }: QuickScanModalProps) {
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-fade-in">
-            <div className="max-w-xl w-full p-6 sm:p-8 rounded-3xl bg-[#231a18] border border-white/15 shadow-2xl flex flex-col gap-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 backdrop-blur-xs animate-fade-in font-sans">
+            <div className="max-w-xl w-full p-6 sm:p-8 rounded-3xl bg-white border border-[#E5DDD2] shadow-2xl flex flex-col gap-4 text-[#1C1614]">
                 <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2.5">
-                        <Camera className="w-5 h-5 text-[var(--color-peach)]" />
-                        <h2 className="text-xl font-serif text-white m-0">Take a Face Scan</h2>
+                    <div className="flex flex-col">
+                        <span className="text-[10px] font-mono tracking-widest text-[#8A7F77] uppercase font-bold">
+                            Live Facial Capture
+                        </span>
+                        <h2 className="font-serif text-2xl font-normal text-[#1C1614] m-0">
+                            Take a Face Scan
+                        </h2>
                     </div>
                     <button
                         type="button"
                         onClick={onClose}
-                        className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors"
+                        className="w-8 h-8 rounded-full bg-[#FAF8F5] border border-[#E2D9CE] flex items-center justify-center text-[#7A6F68] hover:text-[#1C1614] transition-colors"
                     >
                         <X className="w-4 h-4" />
                     </button>
                 </div>
 
-                <div className="flex flex-col gap-1.5">
-                    <label className="text-xs font-mono uppercase text-white/60">Subject Name / Label</label>
+                <div className="flex flex-col gap-1">
+                    <label className="text-xs text-[#7A6F68]">Subject Name / Alias</label>
                     <input
                         type="text"
                         value={userName}
                         onChange={(e) => setUserName(e.target.value)}
-                        placeholder="e.g. My Own Face or Client Sarah"
-                        className="bg-black/50 border border-white/20 rounded-xl px-3 py-2 text-white text-xs font-mono focus:outline-none focus:border-[var(--color-peach)]"
+                        placeholder="e.g. Dr. Rose or P-026"
+                        className="bg-[#FAF8F5] border border-[#E2D9CE] rounded-xl px-3 py-2 text-xs font-mono text-[#1C1614] focus:outline-none"
                     />
                 </div>
 
                 {/* Viewfinder */}
-                <div className="relative w-full aspect-[4/3] rounded-2xl overflow-hidden bg-black border border-white/15 flex flex-col items-center justify-center">
+                <div className="relative w-full aspect-[4/3] rounded-2xl overflow-hidden bg-[#FAF8F5] border border-[#E5DDD2] flex flex-col items-center justify-center">
                     {capturedImage ? (
                         <img
                             src={capturedImage}
@@ -167,13 +170,13 @@ export function QuickScanModal({ isOpen, onClose }: QuickScanModalProps) {
                                 className={`w-full h-full object-cover ${isCameraActive ? 'block' : 'hidden'}`}
                             />
                             {!isCameraActive && (
-                                <div className="flex flex-col items-center gap-3 p-6 text-center">
-                                    <div className="w-14 h-14 rounded-full bg-white/10 flex items-center justify-center">
-                                        <Camera className="w-6 h-6 text-[var(--color-peach)]" />
+                                <div className="flex flex-col items-center gap-2 p-6 text-center">
+                                    <div className="w-14 h-14 rounded-full bg-[#F5E8E2] border border-[#EADFD7] flex items-center justify-center text-[#C96B4E]">
+                                        <Camera className="w-6 h-6" />
                                     </div>
-                                    <span className="text-xs font-mono text-white/80">Camera Ready</span>
-                                    <span className="text-[11px] font-sans text-white/40">
-                                        Click &apos;Open Camera&apos; below to begin your face scan.
+                                    <span className="text-xs font-mono font-bold text-[#1C1614]">Camera Viewfinder</span>
+                                    <span className="text-[11px] text-[#7A6F68] max-w-xs">
+                                        Click &apos;Open Camera&apos; below to begin your face capture. Center face in natural lighting.
                                     </span>
                                 </div>
                             )}
@@ -183,7 +186,7 @@ export function QuickScanModal({ isOpen, onClose }: QuickScanModalProps) {
                 </div>
 
                 {/* Controls */}
-                <div className="flex flex-col gap-2.5">
+                <div className="flex flex-col gap-2 pt-1">
                     {capturedImage ? (
                         <div className="flex items-center gap-3">
                             <button
@@ -192,18 +195,18 @@ export function QuickScanModal({ isOpen, onClose }: QuickScanModalProps) {
                                     setCapturedImage(null);
                                     startCamera();
                                 }}
-                                className="w-1/2 py-2.5 rounded-xl bg-white/10 text-white font-mono text-xs font-bold hover:bg-white/20 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                                className="w-1/2 py-2.5 rounded-xl bg-[#FAF8F5] border border-[#E2D9CE] text-[#1C1614] font-mono text-xs font-bold hover:bg-[#F2ECE4] transition-all flex items-center justify-center gap-2 cursor-pointer"
                             >
                                 <RefreshCw className="w-3.5 h-3.5" />
-                                <span>Retake</span>
+                                <span>Retake Photo</span>
                             </button>
                             <button
                                 type="button"
                                 onClick={handleSaveAndReview}
                                 disabled={isSaving}
-                                className="w-1/2 py-2.5 rounded-xl bg-white text-[#181312] font-mono text-xs font-bold hover:bg-[var(--color-action-accent)] transition-all shadow-lg flex items-center justify-center gap-2 cursor-pointer"
+                                className="w-1/2 py-2.5 rounded-xl bg-[#1C1614] text-white font-mono text-xs font-bold hover:bg-black transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
                             >
-                                {isSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-[var(--color-peach)]" />}
+                                {isSaving ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5 text-[#E89A7F]" />}
                                 <span>{isSaving ? 'Processing...' : 'Review in Studio'}</span>
                             </button>
                         </div>
@@ -213,9 +216,9 @@ export function QuickScanModal({ isOpen, onClose }: QuickScanModalProps) {
                                 <button
                                     type="button"
                                     onClick={capturePhoto}
-                                    className="w-full py-3 rounded-xl bg-[var(--color-peach)] text-[#181312] font-mono text-xs font-bold hover:bg-white transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+                                    className="w-full py-3 rounded-xl bg-[#1C1614] text-white font-mono text-xs font-bold hover:bg-black transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
                                 >
-                                    <Camera className="w-4 h-4" />
+                                    <Camera className="w-4 h-4 text-[#E89A7F]" />
                                     <span>Snap Face Photo</span>
                                 </button>
                             ) : (
@@ -223,15 +226,15 @@ export function QuickScanModal({ isOpen, onClose }: QuickScanModalProps) {
                                     <button
                                         type="button"
                                         onClick={startCamera}
-                                        className="w-full sm:w-1/2 py-2.5 rounded-xl bg-white text-[#181312] font-mono text-xs font-bold hover:bg-[var(--color-action-accent)] transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer"
+                                        className="w-full sm:w-1/2 py-2.5 rounded-xl bg-[#1C1614] text-white font-mono text-xs font-bold hover:bg-black transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer"
                                     >
-                                        <Camera className="w-3.5 h-3.5" />
+                                        <Camera className="w-3.5 h-3.5 text-[#E89A7F]" />
                                         <span>Open Camera</span>
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => fileInputRef.current?.click()}
-                                        className="w-full sm:w-1/2 py-2.5 rounded-xl bg-white/10 text-white font-mono text-xs font-bold hover:bg-white/20 transition-all flex items-center justify-center gap-2 cursor-pointer border border-white/10"
+                                        className="w-full sm:w-1/2 py-2.5 rounded-xl bg-[#FAF8F5] border border-[#E2D9CE] text-[#1C1614] font-mono text-xs font-bold hover:bg-[#F2ECE4] transition-all flex items-center justify-center gap-2 cursor-pointer"
                                     >
                                         <UploadCloud className="w-3.5 h-3.5" />
                                         <span>Upload File</span>
@@ -253,4 +256,3 @@ export function QuickScanModal({ isOpen, onClose }: QuickScanModalProps) {
         </div>
     );
 }
-

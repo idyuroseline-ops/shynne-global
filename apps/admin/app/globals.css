@@ -1,26 +1,51 @@
 @import "tailwindcss";
 
 :root {
-  --color-espresso: #140e0c;
-  --color-dark-bg: #181312;
-  --color-surface: #231a18;
-  --color-ivory: #fcf9f5;
-  --color-peach: #e89a7f;
-  --color-blush: #f6ddd7;
-  --color-peach-soft: #f8cdbb;
-  --color-forest: #173c2e;
-  --color-sage: #a7b69b;
-  --color-border: #dfcfc8;
-  --color-action-accent: #e89a7f;
-  --background: #181312;
-  --foreground: #f8f1e8;
+  --background: #FAF8F5;
+  --foreground: #1C1614;
+  --sidebar-bg: #F8F4EE;
+  --sidebar-border: #EBE3D8;
+  --card-bg: #FFFFFF;
+  --card-border: #E8E2D9;
+  --card-border-subtle: #F0EAE1;
+  --color-peach: #E89A7F;
+  --color-peach-light: #FBEAE3;
+  --color-peach-subtle: #FDF4F0;
+  --color-blush: #F5E8E2;
+  --color-blush-soft: #F9EFEA;
+  --color-sage: #3D6B42;
+  --color-sage-light: #EBF3E8;
+  --color-sage-border: #BCD4B7;
+  --color-espresso: #1C1614;
+  --color-muted: #7A6F68;
+  --color-border: #E5DDD3;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   margin: 0;
   padding: 0;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
+/* Custom scrollbar for clean clinical UI */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #E2D7CC;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #CFC2B4;
+}
