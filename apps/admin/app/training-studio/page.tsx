@@ -212,8 +212,8 @@ function AdminTrainingStudioContent() {
         );
     };
 
-    // Handle Box Drawing
-    const handleMouseDown = (e: React.MouseEvent) => {
+    // Handle Box Drawing and Instant Click-to-Pin
+    const handlePointerDown = (e: React.PointerEvent) => {
         if (!imageContainerRef.current) return;
         const rect = imageContainerRef.current.getBoundingClientRect();
         const startX = ((e.clientX - rect.left) / rect.width) * 100;
@@ -224,7 +224,7 @@ function AdminTrainingStudioContent() {
         setTempBox({ x: startX, y: startY, width: 0, height: 0 });
     };
 
-    const handleMouseMove = (e: React.MouseEvent) => {
+    const handlePointerMove = (e: React.PointerEvent) => {
         if (!isDrawing || !drawStart || !imageContainerRef.current) return;
         const rect = imageContainerRef.current.getBoundingClientRect();
         const currentX = ((e.clientX - rect.left) / rect.width) * 100;
@@ -238,16 +238,30 @@ function AdminTrainingStudioContent() {
         setTempBox({ x, y, width, height });
     };
 
-    const handleMouseUp = () => {
-        if (isDrawing && tempBox && tempBox.width > 2 && tempBox.height > 2) {
+    const handlePointerUp = () => {
+        if (isDrawing && tempBox) {
+            // If user clicked without dragging, place a default 10% x 10% region centered on the click
+            const isClick = tempBox.width <= 2 && tempBox.height <= 2;
+            const width = isClick ? 10 : Math.round(tempBox.width);
+            const height = isClick ? 10 : Math.round(tempBox.height);
+            const x = isClick ? Math.max(0, Math.round(tempBox.x - 5)) : Math.round(tempBox.x);
+            const y = isClick ? Math.max(0, Math.round(tempBox.y - 5)) : Math.round(tempBox.y);
+
+            const defaultLabel =
+                newRegionType === 'hyperpigmentation'
+                    ? 'Melasma Spot'
+                    : newRegionType === 'lesion'
+                    ? 'Active Blemish'
+                    : 'Cheek Redness';
+
             const newReg: SpatialRegion = {
                 id: `anno_${Date.now()}`,
-                label: newRegionLabel || 'Annotated Region',
+                label: newRegionLabel || defaultLabel,
                 type: newRegionType,
-                x: Math.round(tempBox.x),
-                y: Math.round(tempBox.y),
-                width: Math.round(tempBox.width),
-                height: Math.round(tempBox.height),
+                x,
+                y,
+                width,
+                height,
                 severity: 'moderate',
                 confidence: 1.0,
             };
@@ -415,22 +429,24 @@ function AdminTrainingStudioContent() {
                         )}
                     </div>
 
-                    {/* Exporter Controls */}
+                    {/* Exporter Controls (Plain-English Tooltips & Labels) */}
                     <button
                         type="button"
                         onClick={() => handleExportDataset('coco')}
+                        title="Download labeled facial boxes formatted as COCO JSON for vision models"
                         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-mono border border-white/15 transition-all shadow-sm"
                     >
                         <Download className="w-3.5 h-3.5 text-[var(--color-sage)]" />
-                        <span>Export COCO JSON</span>
+                        <span>Download Labels (COCO)</span>
                     </button>
                     <button
                         type="button"
                         onClick={() => handleExportDataset('yolo')}
+                        title="Download normalized bounding coordinates formatted for real-time models (YOLO)"
                         className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-mono border border-white/15 transition-all shadow-sm"
                     >
                         <Download className="w-3.5 h-3.5 text-[var(--color-peach)]" />
-                        <span>Export YOLO Format</span>
+                        <span>Download Labels (YOLO)</span>
                     </button>
                 </div>
             </header>
@@ -567,37 +583,67 @@ function AdminTrainingStudioContent() {
                     {currentScan ? (
                         <>
                             {/* Toolbar: Drawing Tools */}
-                            <div className="flex items-center justify-between gap-3 bg-[#231a18] p-3 rounded-2xl border border-white/10 text-xs font-mono">
-                                <div className="flex items-center gap-2">
-                                    <span className="text-white/60">New Box:</span>
-                                    <select
-                                        value={newRegionType}
-                                        onChange={(e) => setNewRegionType(e.target.value as any)}
-                                        className="bg-black/50 border border-white/20 rounded-lg px-2 py-1 text-white text-xs font-mono"
-                                    >
-                                        <option value="hyperpigmentation">Hyperpigmentation</option>
-                                        <option value="lesion">Active Lesion / Acne</option>
-                                        <option value="barrier_redness">Barrier Redness</option>
-                                    </select>
+                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#231a18] p-3 rounded-2xl border border-white/10 text-xs font-mono">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="text-white/60 text-[11px] font-sans">Spot Type:</span>
+                                    <div className="flex items-center gap-1.5">
+                                        <button
+                                            type="button"
+                                            onClick={() => setNewRegionType('hyperpigmentation')}
+                                            className={`px-2.5 py-1 rounded-lg text-[11px] font-sans font-medium transition-all flex items-center gap-1.5 ${
+                                                newRegionType === 'hyperpigmentation'
+                                                    ? 'bg-[var(--color-peach)] text-[#1a110f] shadow-sm font-semibold'
+                                                    : 'bg-white/5 text-white/70 hover:bg-white/10'
+                                            }`}
+                                        >
+                                            <span className="w-2 h-2 rounded-full bg-[var(--color-peach)] border border-black/30" />
+                                            Melasma / Sun Spot
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setNewRegionType('lesion')}
+                                            className={`px-2.5 py-1 rounded-lg text-[11px] font-sans font-medium transition-all flex items-center gap-1.5 ${
+                                                newRegionType === 'lesion'
+                                                    ? 'bg-[var(--color-blush)] text-[#1a110f] shadow-sm font-semibold'
+                                                    : 'bg-white/5 text-white/70 hover:bg-white/10'
+                                            }`}
+                                        >
+                                            <span className="w-2 h-2 rounded-full bg-[var(--color-blush)] border border-black/30" />
+                                            Active Blemish
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => setNewRegionType('barrier_redness')}
+                                            className={`px-2.5 py-1 rounded-lg text-[11px] font-sans font-medium transition-all flex items-center gap-1.5 ${
+                                                newRegionType === 'barrier_redness'
+                                                    ? 'bg-[var(--color-sage)] text-[#1a110f] shadow-sm font-semibold'
+                                                    : 'bg-white/5 text-white/70 hover:bg-white/10'
+                                            }`}
+                                        >
+                                            <span className="w-2 h-2 rounded-full bg-[var(--color-sage)] border border-black/30" />
+                                            Barrier Redness
+                                        </button>
+                                    </div>
                                     <input
                                         type="text"
                                         value={newRegionLabel}
                                         onChange={(e) => setNewRegionLabel(e.target.value)}
-                                        placeholder="Region label"
-                                        className="bg-black/50 border border-white/20 rounded-lg px-2 py-1 text-white text-xs font-mono max-w-[140px]"
+                                        placeholder="Custom label (optional)"
+                                        className="bg-black/50 border border-white/20 rounded-lg px-2.5 py-1 text-white text-xs font-mono max-w-[170px] placeholder:text-white/30"
                                     />
                                 </div>
-                                <span className="text-[10px] text-white/50 hidden sm:inline">
-                                    Click & drag on image to annotate
+                                <span className="text-[11px] font-sans text-[var(--color-peach)]/90 hidden md:inline">
+                                    💡 Tap face or drag a box to label
                                 </span>
                             </div>
 
                             {/* Canvas Image Container */}
                             <div
                                 ref={imageContainerRef}
-                                onMouseDown={handleMouseDown}
-                                onMouseMove={handleMouseMove}
-                                onMouseUp={handleMouseUp}
+                                onPointerDown={handlePointerDown}
+                                onPointerMove={handlePointerMove}
+                                onPointerUp={handlePointerUp}
+                                style={{ touchAction: 'none' }}
                                 className="relative w-full aspect-[4/3] sm:aspect-[1/1] rounded-3xl overflow-hidden bg-black border border-white/15 select-none cursor-crosshair shadow-2xl"
                             >
                                 <img
