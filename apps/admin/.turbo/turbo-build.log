@@ -22,7 +22,7 @@
   Generating static pages using 3 workers (3/12) 
   Generating static pages using 3 workers (6/12) 
   Generating static pages using 3 workers (9/12) 
-✓ Generating static pages using 3 workers (12/12) in 1726.3ms
+✓ Generating static pages using 3 workers (12/12) in 2.2s
   Finalizing page optimization ...
   Collecting build traces ...
 

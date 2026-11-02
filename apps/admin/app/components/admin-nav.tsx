@@ -18,6 +18,11 @@ export function AdminNav() {
     const pathname = usePathname();
     const [mobileOpen, setMobileOpen] = useState(false);
 
+    // Completely isolate trainees from the admin navigation bar
+    if (pathname?.startsWith('/train/')) {
+        return null;
+    }
+
     const navItems = [
         { href: '/', label: 'Overview', icon: Home },
         { href: '/training-studio', label: 'Training Studio', icon: Sparkles, badge: 'Face Labeling' },

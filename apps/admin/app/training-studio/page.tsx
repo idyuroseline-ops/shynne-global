@@ -41,9 +41,10 @@ function AdminTrainingStudioContent() {
     const searchParams = useSearchParams();
     const evaluatorParam = searchParams.get('evaluator');
     const cohortParam = searchParams.get('cohort');
+    const scanIdParam = searchParams.get('scanId');
 
     const [scans, setScans] = useState<ScanRecord[]>([]);
-    const [selectedScanId, setSelectedScanId] = useState<string>('');
+    const [selectedScanId, setSelectedScanId] = useState<string>(scanIdParam || '');
     const [filter, setFilter] = useState<'all' | 'verified' | 'pending'>('all');
     const [cohortFilter, setCohortFilter] = useState<string>(cohortParam || 'all');
     const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -88,7 +89,9 @@ function AdminTrainingStudioContent() {
             const json = await res.json();
             if (json?.data && json.data.length > 0) {
                 setScans(json.data);
-                if (!selectedScanId) {
+                if (scanIdParam && json.data.some((s: any) => s._id === scanIdParam)) {
+                    setSelectedScanId(scanIdParam);
+                } else if (!selectedScanId) {
                     setSelectedScanId(json.data[0]._id);
                 }
             }

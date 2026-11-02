@@ -98,10 +98,13 @@ export default function TraineesManagementPage() {
         }
     };
 
-    const copyShareableLink = (token: string) => {
-        const url = `${window.location.origin}/train/session?token=${token}`;
+    const [networkIp, setNetworkIp] = useState('192.168.0.100');
+
+    const copyShareableLink = (token: string, mode: 'network' | 'local' = 'network') => {
+        const origin = mode === 'network' && networkIp ? `http://${networkIp}:3001` : window.location.origin;
+        const url = `${origin}/train/session?token=${token}`;
         navigator.clipboard.writeText(url);
-        setCopiedToken(token);
+        setCopiedToken(`${token}_${mode}`);
         setTimeout(() => setCopiedToken(null), 2500);
     };
 
@@ -190,10 +193,13 @@ export default function TraineesManagementPage() {
 
             {/* Sessions Table */}
             <div className="p-6 rounded-3xl bg-[#231a18] border border-white/10 flex flex-col gap-4">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <h2 className="text-base font-serif text-white m-0">
                         Active & Completed Sessions ({sessions.length})
                     </h2>
+                    <span className="text-[11px] font-mono text-[var(--color-peach)]/90">
+                        💡 Use &quot;📱 Phone Link&quot; to test on any phone on your Wi-Fi
+                    </span>
                 </div>
 
                 {isLoading ? (
@@ -246,22 +252,35 @@ export default function TraineesManagementPage() {
                                             )}
                                         </td>
                                         <td className="py-3 px-3">
-                                            <div className="flex items-center gap-2">
+                                            <div className="flex flex-wrap items-center gap-1.5">
                                                 <button
                                                     type="button"
-                                                    onClick={() => copyShareableLink(s.token)}
-                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] transition-all"
+                                                    onClick={() => copyShareableLink(s.token, 'network')}
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--color-peach)]/15 hover:bg-[var(--color-peach)]/25 text-[var(--color-peach)] border border-[var(--color-peach)]/30 text-[11px] transition-all cursor-pointer font-bold"
+                                                    title="Use this link on phones/tablets on the same Wi-Fi network"
                                                 >
-                                                    {copiedToken === s.token ? (
+                                                    {copiedToken === `${s.token}_network` ? (
                                                         <>
                                                             <Check className="w-3 h-3 text-[var(--color-sage)]" />
-                                                            <span className="text-[var(--color-sage)]">Copied!</span>
+                                                            <span className="text-[var(--color-sage)]">Copied Wi-Fi Link!</span>
                                                         </>
                                                     ) : (
                                                         <>
                                                             <Copy className="w-3 h-3" />
-                                                            <span>Copy Link</span>
+                                                            <span>📱 Phone Link</span>
                                                         </>
+                                                    )}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => copyShareableLink(s.token, 'local')}
+                                                    className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white/80 text-[10px] transition-all cursor-pointer"
+                                                    title="Use this link when testing on this computer"
+                                                >
+                                                    {copiedToken === `${s.token}_local` ? (
+                                                        <span className="text-[var(--color-sage)]">Copied!</span>
+                                                    ) : (
+                                                        <span>💻 Local</span>
                                                     )}
                                                 </button>
                                                 <a
@@ -269,7 +288,7 @@ export default function TraineesManagementPage() {
                                                     target="_blank"
                                                     rel="noopener noreferrer"
                                                     className="p-1 rounded text-white/40 hover:text-white"
-                                                    title="Preview Trainee Portal"
+                                                    title="Preview Participant Portal"
                                                 >
                                                     <ExternalLink className="w-3.5 h-3.5" />
                                                 </a>
