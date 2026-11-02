@@ -1,6 +1,23 @@
 import type { Metadata } from 'next';
+import { Geist, Geist_Mono, Noto_Serif_Georgian } from 'next/font/google';
 import './globals.css';
 import { AdminSidebarAndHeader } from './components/admin-nav';
+
+const geistSans = Geist({
+    variable: '--font-geist-sans',
+    subsets: ['latin'],
+});
+
+const geistMono = Geist_Mono({
+    variable: '--font-geist-mono',
+    subsets: ['latin'],
+});
+
+const notoSerifGeorgian = Noto_Serif_Georgian({
+    variable: '--font-serif',
+    subsets: ['latin', 'georgian'],
+    weight: ['400', '500', '600', '700'],
+});
 
 export const metadata: Metadata = {
     title: 'SHYNNE Admin | Clinical Operations & AI Training Hub',
@@ -13,8 +30,11 @@ export default function AdminRootLayout({
     children: React.ReactNode;
 }) {
     return (
-        <html lang="en">
-            <body className="min-h-screen bg-[#FAF8F5] text-[#1C1614] antialiased">
+        <html
+            lang="en"
+            className={`${geistSans.variable} ${geistMono.variable} ${notoSerifGeorgian.variable}`}
+        >
+            <body className="min-h-screen bg-[#FAF8F5] text-[#1C1614] font-sans antialiased">
                 <AdminSidebarAndHeader>
                     {children}
                 </AdminSidebarAndHeader>
