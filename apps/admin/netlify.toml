@@ -1,5 +1,5 @@
 [build]
-  command = "npx turbo run build --filter=@shynne/admin"
+  command = "npm run build"
   publish = ".next"
 
 [build.environment]
