@@ -1,6 +1,6 @@
 [build]
-  command = "npm run build"
-  publish = ".next"
+  command = "npm run build:admin"
+  publish = "apps/admin/.next"
 
 [build.environment]
   NODE_VERSION = "20"
