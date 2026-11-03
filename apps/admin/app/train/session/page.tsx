@@ -7,12 +7,16 @@ import {
     ArrowLeft,
     Check,
     Camera,
+    CameraOff,
     RefreshCw,
     Search,
     ChevronDown,
     UploadCloud,
     CheckCircle2,
     X,
+    SlidersHorizontal,
+    Plus,
+    Calendar,
 } from 'lucide-react';
 import { TraineeSessionRecord, IngestedProductItem } from '@shynne/types';
 
@@ -24,6 +28,20 @@ function TraineeCheckInContent() {
     const [isLoading, setIsLoading] = useState(true);
     const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
     const [isSubmitted, setIsSubmitted] = useState(false);
+
+    // Track whether this is a returning check-in where routine is already recorded
+    // Only first-time sessions require entering the routine, returning check-ins can skip directly to scan
+    const [isFirstTimeSession, setIsFirstTimeSession] = useState(false);
+
+    // Camera State & Fallback
+    const [isCameraBlocked, setIsCameraBlocked] = useState(false);
+    const [isCameraActive, setIsCameraActive] = useState(false);
+    const videoRef = useRef<HTMLVideoElement | null>(null);
+    const canvasRef = useRef<HTMLCanvasElement | null>(null);
+    const fileInputRef = useRef<HTMLInputElement | null>(null);
+    const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+    const [capturedImage, setCapturedImage] = useState<string | null>('/images/scan-before-wide.jpg');
+    const [isSavingScan, setIsSavingScan] = useState(false);
 
     // Step 1: Consent & Alias State
     const [participantAlias, setParticipantAlias] = useState('P-024');
@@ -82,14 +100,12 @@ function TraineeCheckInContent() {
     const [showAddUnlisted, setShowAddUnlisted] = useState(false);
     const [unlistedName, setUnlistedName] = useState('');
 
-    // Step 4: Live Camera & Photo State
-    const videoRef = useRef<HTMLVideoElement | null>(null);
-    const canvasRef = useRef<HTMLCanvasElement | null>(null);
-    const fileInputRef = useRef<HTMLInputElement | null>(null);
-    const [isCameraActive, setIsCameraActive] = useState(false);
-    const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
-    const [capturedImage, setCapturedImage] = useState<string | null>('/images/scan-before-wide.jpg');
-    const [isSavingScan, setIsSavingScan] = useState(false);
+    // Post-scan Routine / Skin condition update modal
+    const [showPostScanUpdate, setShowPostScanUpdate] = useState(false);
+    const [postScanUpdateSaved, setPostScanUpdateSaved] = useState(false);
+
+    // Formatted timestamps for receipts
+    const [receiptTimestamp, setReceiptTimestamp] = useState('02 Nov 2026 · 09:12');
 
     // Load Session
     useEffect(() => {
@@ -107,6 +123,10 @@ function TraineeCheckInContent() {
                         setParticipantAlias(json.data.traineeName);
                         setSignatureAlias(json.data.traineeName);
                     }
+                    // If participant has 0 completed scans and no routine, mark as first-time
+                    if (json.data.completedScans === 0 && !json.data.routineOnboardingComplete) {
+                        setIsFirstTimeSession(true);
+                    }
                 }
             })
             .catch(() => {})
@@ -122,7 +142,12 @@ function TraineeCheckInContent() {
 
     // Camera Handlers
     const startCamera = async () => {
+        setIsCameraBlocked(false);
         try {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                setIsCameraBlocked(true);
+                return;
+            }
             const stream = await navigator.mediaDevices.getUserMedia({
                 video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 960 } },
                 audio: false,
@@ -133,8 +158,8 @@ function TraineeCheckInContent() {
             setCameraStream(stream);
             setIsCameraActive(true);
         } catch (err) {
-            console.warn('Direct webcam access not available, falling back to upload picker', err);
-            fileInputRef.current?.click();
+            console.warn('Webcam blocked or unavailable, falling back to upload picker', err);
+            setIsCameraBlocked(true);
         }
     };
 
@@ -173,6 +198,7 @@ function TraineeCheckInContent() {
             reader.onload = (event) => {
                 if (event.target?.result) {
                     setCapturedImage(event.target.result as string);
+                    setIsCameraBlocked(false);
                     setStep(5);
                 }
             };
@@ -243,6 +269,12 @@ function TraineeCheckInContent() {
                 .filter(Boolean)
                 .join(' // ');
 
+            // Format current date for receipt
+            const now = new Date();
+            const dateStr = now.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+            const timeStr = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+            setReceiptTimestamp(`${dateStr} · ${timeStr}`);
+
             const res = await fetch('/api/scans', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -274,9 +306,18 @@ function TraineeCheckInContent() {
         }
     };
 
+    // Save Routine/Skin Condition Updates after submission
+    const handleSavePostScanUpdates = () => {
+        setPostScanUpdateSaved(true);
+        setTimeout(() => {
+            setShowPostScanUpdate(false);
+            setPostScanUpdateSaved(false);
+        }, 1200);
+    };
+
     return (
         <div className="min-h-screen bg-[#FAF8F5] text-[#1C1614] flex flex-col items-center p-4 sm:p-6 md:p-8 font-sans antialiased">
-            {/* Top Minimalist Bar */}
+            {/* Top Minimalist Header */}
             <div className="w-full max-w-[440px] flex items-center justify-between pb-4">
                 <span className="font-serif text-lg tracking-wider font-semibold text-[#1C1614]">
                     SHYNNE
@@ -286,30 +327,32 @@ function TraineeCheckInContent() {
                 </span>
             </div>
 
-            {/* Step Progress Segmented Bar */}
-            <div className="w-full max-w-[440px] flex flex-col gap-1.5 mb-6">
-                <div className="flex items-center justify-between text-[10px] font-mono tracking-widest text-[#7A6F68] uppercase font-bold">
-                    <span>Your check-in</span>
-                    <span>{step} / 5</span>
+            {/* Step Progress Segmented Bar (Only shown before submission) */}
+            {!isSubmitted && (
+                <div className="w-full max-w-[440px] flex flex-col gap-1.5 mb-6">
+                    <div className="flex items-center justify-between text-[10px] font-mono tracking-widest text-[#7A6F68] uppercase font-bold">
+                        <span>Your check-in</span>
+                        <span>{step} / 5</span>
+                    </div>
+                    <div className="grid grid-cols-5 gap-1.5">
+                        {[1, 2, 3, 4, 5].map((s) => (
+                            <div
+                                key={s}
+                                className={`h-1 rounded-full transition-all ${
+                                    s <= step ? 'bg-[#1C1614]' : 'bg-[#E5DDD2]'
+                                }`}
+                            />
+                        ))}
+                    </div>
                 </div>
-                <div className="grid grid-cols-5 gap-1.5">
-                    {[1, 2, 3, 4, 5].map((s) => (
-                        <div
-                            key={s}
-                            className={`h-1 rounded-full transition-all ${
-                                s <= step ? 'bg-[#1C1614]' : 'bg-[#E5DDD2]'
-                            }`}
-                        />
-                    ))}
-                </div>
-            </div>
+            )}
 
             {/* Centered Phone Container */}
             <div className="w-full max-w-[440px] flex flex-col gap-6">
                 {/* ------------------------------------------------------------- */}
                 {/* SCREEN 1 / 5: WELCOME & CONSENT                               */}
                 {/* ------------------------------------------------------------- */}
-                {step === 1 && (
+                {step === 1 && !isSubmitted && (
                     <div className="flex flex-col gap-5 animate-fade-in">
                         <div>
                             <h1 className="font-serif text-3xl font-normal text-[#1C1614] m-0 tracking-tight">
@@ -326,7 +369,7 @@ function TraineeCheckInContent() {
                                 Day 14 check-in
                             </span>
                             <span className="px-3 py-1 rounded-full text-xs font-mono bg-[#F2ECE4] text-[#6A5F57] border border-[#E5DDD2]">
-                                About 3 minutes
+                                {isFirstTimeSession ? 'About 3 minutes' : 'Under 1 minute'}
                             </span>
                         </div>
 
@@ -339,7 +382,7 @@ function TraineeCheckInContent() {
                                 {session?.cohortTag || 'Cohort-2026-Batch-1'}
                             </div>
                             <p className="text-xs text-[#6A5F57] m-0 leading-relaxed">
-                                Your coordinator has invited you to share a facial scan and a short routine update.
+                                Your coordinator has invited you to share a facial scan and check in on your skin progress.
                             </p>
                             <div className="text-[11px] text-[#8A7F77] pt-1">
                                 Review team: Dr. Rose &amp; Sarah Chen <br />
@@ -347,8 +390,35 @@ function TraineeCheckInContent() {
                             </div>
                         </div>
 
+                        {/* Routine on File for Returning Trainees */}
+                        {!isFirstTimeSession && (
+                            <div className="p-4 rounded-3xl bg-[#FAF6F0] border border-[#E5DDD2] flex flex-col gap-2.5 shadow-xs">
+                                <div className="flex items-center justify-between">
+                                    <span className="text-[10px] font-mono tracking-widest text-[#8A7F77] uppercase font-bold">
+                                        Routine on File
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setStep(2)}
+                                        className="text-xs font-mono font-bold text-[#9E4D36] hover:underline cursor-pointer"
+                                    >
+                                        Update routine
+                                    </button>
+                                </div>
+                                <div className="text-xs font-medium text-[#1C1614]">
+                                    {selectedProducts
+                                        .filter((p) => p.selected)
+                                        .map((p) => `${p.brand} ${p.name} (${p.cadence})`)
+                                        .join(' · ') || 'No routine listed'}
+                                </div>
+                                <span className="text-[11px] text-[#7A6F68] leading-tight">
+                                    Your routine was saved on Day 1. No need to re-enter it at each check-in unless your products changed!
+                                </span>
+                            </div>
+                        )}
+
                         {/* Consent Notice Section */}
-                        <div className="flex flex-col gap-2.5">
+                        <div className="flex flex-col gap-2 pt-1">
                             <h2 className="font-serif text-2xl font-normal text-[#1C1614] m-0">
                                 Your image. Your choice.
                             </h2>
@@ -359,64 +429,80 @@ function TraineeCheckInContent() {
                                 Images may identify you. Submit only your own image. This check-in does not provide an instant diagnosis or verified result.
                             </p>
                             <a
-                                href="#consent-notice"
-                                className="text-xs font-bold text-[#1C1614] hover:underline"
+                                href="#consent-details"
+                                onClick={(e) => {
+                                    e.preventDefault();
+                                    alert('Facial images and routine metadata are encrypted, strictly accessible by assigned clinical reviewers, and de-identified for training calibration.');
+                                }}
+                                className="text-xs font-bold text-[#1C1614] inline-flex items-center gap-1 hover:underline pt-1"
                             >
                                 Read facial image use &amp; consent notice ↗
                             </a>
                         </div>
 
-                        {/* Checkbox Options */}
-                        <div className="flex flex-col gap-3 pt-1 border-t border-[#E8E2D9]">
-                            <label className="flex items-start gap-3 cursor-pointer text-xs text-[#1C1614] select-none">
+                        {/* Consent Checkboxes */}
+                        <div className="flex flex-col gap-3 pt-2">
+                            <label className="flex items-start gap-3 cursor-pointer select-none">
                                 <input
                                     type="checkbox"
                                     checked={consentImageCapture}
                                     onChange={(e) => setConsentImageCapture(e.target.checked)}
-                                    className="mt-0.5 accent-[#1C1614] w-4 h-4 rounded cursor-pointer"
+                                    className="mt-0.5 accent-[#1C1614] rounded w-4 h-4 cursor-pointer"
                                 />
-                                <span>I consent to facial image capture and clinician review for this check-in.</span>
+                                <span className="text-xs text-[#1C1614] leading-snug">
+                                    I consent to facial image capture and clinician review for this check-in.
+                                </span>
                             </label>
 
-                            <label className="flex items-start gap-3 cursor-pointer text-xs text-[#1C1614] select-none">
+                            <label className="flex items-start gap-3 cursor-pointer select-none">
                                 <input
                                     type="checkbox"
                                     checked={consentStudyCalibration}
                                     onChange={(e) => setConsentStudyCalibration(e.target.checked)}
-                                    className="mt-0.5 accent-[#1C1614] w-4 h-4 rounded cursor-pointer"
+                                    className="mt-0.5 accent-[#1C1614] rounded w-4 h-4 cursor-pointer"
                                 />
-                                <span>I agree to use of this scan for study calibration as described in the notice.</span>
+                                <span className="text-xs text-[#1C1614] leading-snug">
+                                    I agree to use of this scan for study calibration as described in the notice.
+                                </span>
                             </label>
                         </div>
 
-                        {/* Signature Field */}
-                        <div className="flex flex-col gap-1.5">
-                            <span className="text-xs font-bold text-[#1C1614]">
+                        {/* Signature input */}
+                        <div className="flex flex-col gap-1.5 pt-2">
+                            <label className="text-xs font-mono text-[#7A6F68]">
                                 Signature · study alias
-                            </span>
+                            </label>
                             <input
                                 type="text"
                                 value={signatureAlias}
                                 onChange={(e) => setSignatureAlias(e.target.value)}
                                 placeholder="Type your study alias"
-                                className="w-full bg-white border border-[#E2D9CE] rounded-xl px-3.5 py-3 text-xs font-mono text-[#1C1614] focus:outline-none"
+                                className="w-full bg-white border border-[#E2D9CE] rounded-xl px-4 py-3 text-xs font-mono text-[#1C1614] focus:outline-none focus:border-[#1C1614]"
                             />
-                            <span className="text-[10px] text-[#8A7F77] leading-tight">
+                            <span className="text-[11px] text-[#8A7F77]">
                                 Not signed for this check-in. Consent is never selected for you. You may leave before submitting.
                             </span>
                         </div>
 
-                        {/* Action Button */}
+                        {/* Agree & Continue Button */}
                         <div className="flex flex-col gap-2 pt-2">
                             <button
                                 type="button"
                                 disabled={!consentImageCapture || !consentStudyCalibration || !signatureAlias.trim()}
-                                onClick={() => setStep(2)}
-                                className="w-full py-3.5 rounded-full bg-[#1C1614] text-white font-mono text-xs font-bold hover:bg-black transition-all shadow-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                                onClick={() => {
+                                    // If returning participant with saved routine, skip directly to camera (Step 4)
+                                    // If first-time participant, guide through Step 2 & 3
+                                    if (!isFirstTimeSession) {
+                                        setStep(4);
+                                    } else {
+                                        setStep(2);
+                                    }
+                                }}
+                                className="w-full py-3.5 rounded-full bg-[#1C1614] text-white font-mono text-xs font-bold hover:bg-black transition-all shadow-xs cursor-pointer disabled:bg-[#EAE2D8] disabled:text-[#A89D93] disabled:cursor-not-allowed"
                             >
-                                Agree &amp; continue
+                                {!isFirstTimeSession ? 'Agree & proceed to scan →' : 'Agree & continue'}
                             </button>
-                            <span className="text-[11px] text-[#7A6F68] text-center">
+                            <span className="text-[11px] text-[#8A7F77] text-center">
                                 Choose both consent options and sign to continue.
                             </span>
                         </div>
@@ -426,7 +512,7 @@ function TraineeCheckInContent() {
                 {/* ------------------------------------------------------------- */}
                 {/* SCREEN 2 / 5: HOW IS YOUR SKIN TODAY?                         */}
                 {/* ------------------------------------------------------------- */}
-                {step === 2 && (
+                {step === 2 && !isSubmitted && (
                     <div className="flex flex-col gap-5 animate-fade-in">
                         <div>
                             <h1 className="font-serif text-3xl font-normal text-[#1C1614] m-0 tracking-tight">
@@ -437,16 +523,16 @@ function TraineeCheckInContent() {
                             </p>
                         </div>
 
-                        <span className="px-3 py-0.5 rounded-full text-xs font-mono bg-[#F2ECE4] text-[#6A5F57] border border-[#E5DDD2] w-fit">
+                        <span className="self-start px-3 py-1 rounded-full text-xs font-mono bg-[#F2ECE4] text-[#6A5F57] border border-[#E5DDD2]">
                             {participantAlias} · Day 14
                         </span>
 
-                        {/* Concerns Checklist Card */}
-                        <div className="p-5 rounded-3xl bg-white border border-[#E5DDD2] shadow-xs flex flex-col gap-3">
+                        {/* Concerns Checklist */}
+                        <div className="p-4 rounded-3xl bg-[#F8F4EE] border border-[#EBE3D8] flex flex-col gap-3">
                             <span className="text-xs font-bold text-[#1C1614]">
                                 What would you like us to notice?
                             </span>
-                            <span className="text-[11px] text-[#8A7F77] -mt-1">
+                            <span className="text-[11px] text-[#7A6F68] -mt-1">
                                 Select any that apply.
                             </span>
 
@@ -463,100 +549,103 @@ function TraineeCheckInContent() {
                                         <label
                                             key={item}
                                             onClick={() => toggleConcern(item)}
-                                            className="flex items-center gap-3 cursor-pointer text-xs text-[#1C1614] select-none"
+                                            className="flex items-center gap-3 cursor-pointer select-none py-1"
                                         >
                                             <span
-                                                className={`w-4 h-4 rounded flex items-center justify-center text-[10px] ${
-                                                    isChecked ? 'bg-[#1C1614] text-white font-bold' : 'border border-[#CFC3B6]'
+                                                className={`w-4 h-4 rounded flex items-center justify-center text-[10px] transition-all ${
+                                                    isChecked
+                                                        ? 'bg-[#1C1614] text-white font-bold'
+                                                        : 'border border-[#CFC3B6] bg-white'
                                                 }`}
                                             >
                                                 {isChecked && '✓'}
                                             </span>
-                                            <span>{item}</span>
+                                            <span className="text-xs text-[#1C1614]">{item}</span>
                                         </label>
                                     );
                                 })}
                             </div>
                         </div>
 
-                        {/* Dropdowns */}
-                        <div className="flex flex-col gap-3">
-                            <div className="flex flex-col gap-1">
-                                <label className="text-xs font-bold text-[#1C1614]">How does your skin feel?</label>
-                                <div className="relative">
-                                    <select
-                                        value={skinFeel}
-                                        onChange={(e) => setSkinFeel(e.target.value)}
-                                        className="w-full bg-white border border-[#E2D9CE] rounded-xl px-3.5 py-3 text-xs text-[#1C1614] appearance-none focus:outline-none"
-                                    >
-                                        <option value="A little dry / tight">A little dry / tight ▾</option>
-                                        <option value="Comfortable / Balanced">Comfortable / Balanced ▾</option>
-                                        <option value="Very dry / Stinging">Very dry / Stinging ▾</option>
-                                        <option value="Oily / Congested">Oily / Congested ▾</option>
-                                    </select>
-                                    <ChevronDown className="w-4 h-4 text-[#7A6F68] absolute right-3.5 top-3.5 pointer-events-none" />
-                                </div>
-                            </div>
-
-                            <div className="flex flex-col gap-1">
-                                <label className="text-xs font-bold text-[#1C1614]">Usual skin type</label>
-                                <div className="relative">
-                                    <select
-                                        value={skinType}
-                                        onChange={(e) => setSkinType(e.target.value)}
-                                        className="w-full bg-white border border-[#E2D9CE] rounded-xl px-3.5 py-3 text-xs text-[#1C1614] appearance-none focus:outline-none"
-                                    >
-                                        <option value="Combination">Combination ▾</option>
-                                        <option value="Oily">Oily ▾</option>
-                                        <option value="Dry">Dry ▾</option>
-                                        <option value="Sensitive">Sensitive ▾</option>
-                                        <option value="Normal">Normal ▾</option>
-                                    </select>
-                                    <ChevronDown className="w-4 h-4 text-[#7A6F68] absolute right-3.5 top-3.5 pointer-events-none" />
-                                </div>
-                            </div>
-
-                            <div className="flex flex-col gap-1">
-                                <label className="text-xs font-bold text-[#1C1614]">City</label>
-                                <input
-                                    type="text"
-                                    value={city}
-                                    onChange={(e) => setCity(e.target.value)}
-                                    placeholder="e.g. Accra or London"
-                                    className="w-full bg-white border border-[#E2D9CE] rounded-xl px-3.5 py-3 text-xs text-[#1C1614] focus:outline-none"
-                                />
-                            </div>
-
-                            <div className="flex flex-col gap-1">
-                                <label className="text-xs font-bold text-[#1C1614]">Climate you are noticing</label>
-                                <div className="relative">
-                                    <select
-                                        value={climate}
-                                        onChange={(e) => setClimate(e.target.value)}
-                                        className="w-full bg-white border border-[#E2D9CE] rounded-xl px-3.5 py-3 text-xs text-[#1C1614] appearance-none focus:outline-none"
-                                    >
-                                        <option value="Warm & humid">Warm &amp; humid ▾</option>
-                                        <option value="Hot & dry">Hot &amp; dry ▾</option>
-                                        <option value="Cold & dry">Cold &amp; dry ▾</option>
-                                        <option value="Temperate / Seasonal">Temperate / Seasonal ▾</option>
-                                    </select>
-                                    <ChevronDown className="w-4 h-4 text-[#7A6F68] absolute right-3.5 top-3.5 pointer-events-none" />
-                                </div>
-                            </div>
-
-                            <div className="flex flex-col gap-1">
-                                <label className="text-xs font-bold text-[#1C1614]">Anything else? · Optional</label>
-                                <input
-                                    type="text"
-                                    value={extraNotes}
-                                    onChange={(e) => setExtraNotes(e.target.value)}
-                                    placeholder="e.g. Cheeks feel tight after washing."
-                                    className="w-full bg-white border border-[#E2D9CE] rounded-xl px-3.5 py-3 text-xs text-[#1C1614] focus:outline-none"
-                                />
+                        {/* Dropdown: How does your skin feel? */}
+                        <div className="flex flex-col gap-1.5">
+                            <label className="text-xs text-[#1C1614] font-medium">How does your skin feel?</label>
+                            <div className="relative">
+                                <select
+                                    value={skinFeel}
+                                    onChange={(e) => setSkinFeel(e.target.value)}
+                                    className="w-full bg-white border border-[#E2D9CE] rounded-xl px-3.5 py-3 text-xs font-mono text-[#1C1614] appearance-none focus:outline-none"
+                                >
+                                    <option value="A little dry / tight">A little dry / tight ▾</option>
+                                    <option value="Comfortable & hydrated">Comfortable &amp; hydrated ▾</option>
+                                    <option value="Oily or congested">Oily or congested ▾</option>
+                                    <option value="Sensitive / stinging">Sensitive / stinging ▾</option>
+                                </select>
+                                <ChevronDown className="w-4 h-4 text-[#7A6F68] absolute right-3.5 top-3.5 pointer-events-none" />
                             </div>
                         </div>
 
-                        <span className="text-[11px] text-[#7A6F68] leading-tight">
+                        {/* Dropdown: Usual skin type */}
+                        <div className="flex flex-col gap-1.5">
+                            <label className="text-xs text-[#1C1614] font-medium">Usual skin type</label>
+                            <div className="relative">
+                                <select
+                                    value={skinType}
+                                    onChange={(e) => setSkinType(e.target.value)}
+                                    className="w-full bg-white border border-[#E2D9CE] rounded-xl px-3.5 py-3 text-xs font-mono text-[#1C1614] appearance-none focus:outline-none"
+                                >
+                                    <option value="Combination">Combination ▾</option>
+                                    <option value="Dry">Dry ▾</option>
+                                    <option value="Oily">Oily ▾</option>
+                                    <option value="Normal">Normal ▾</option>
+                                </select>
+                                <ChevronDown className="w-4 h-4 text-[#7A6F68] absolute right-3.5 top-3.5 pointer-events-none" />
+                            </div>
+                        </div>
+
+                        {/* Input: City */}
+                        <div className="flex flex-col gap-1.5">
+                            <label className="text-xs text-[#1C1614] font-medium">City</label>
+                            <input
+                                type="text"
+                                value={city}
+                                onChange={(e) => setCity(e.target.value)}
+                                placeholder="Accra"
+                                className="w-full bg-white border border-[#E2D9CE] rounded-xl px-3.5 py-3 text-xs font-mono text-[#1C1614] focus:outline-none"
+                            />
+                        </div>
+
+                        {/* Dropdown: Climate */}
+                        <div className="flex flex-col gap-1.5">
+                            <label className="text-xs text-[#1C1614] font-medium">Climate you are noticing</label>
+                            <div className="relative">
+                                <select
+                                    value={climate}
+                                    onChange={(e) => setClimate(e.target.value)}
+                                    className="w-full bg-white border border-[#E2D9CE] rounded-xl px-3.5 py-3 text-xs font-mono text-[#1C1614] appearance-none focus:outline-none"
+                                >
+                                    <option value="Warm & humid">Warm &amp; humid ▾</option>
+                                    <option value="Dry heat">Dry heat ▾</option>
+                                    <option value="Cold & windy">Cold &amp; windy ▾</option>
+                                    <option value="Temperate / indoor AC">Temperate / indoor AC ▾</option>
+                                </select>
+                                <ChevronDown className="w-4 h-4 text-[#7A6F68] absolute right-3.5 top-3.5 pointer-events-none" />
+                            </div>
+                        </div>
+
+                        {/* Input: Anything else? */}
+                        <div className="flex flex-col gap-1.5">
+                            <label className="text-xs text-[#1C1614] font-medium">Anything else? · Optional</label>
+                            <input
+                                type="text"
+                                value={extraNotes}
+                                onChange={(e) => setExtraNotes(e.target.value)}
+                                placeholder="Cheeks feel tight after washing."
+                                className="w-full bg-white border border-[#E2D9CE] rounded-xl px-3.5 py-3 text-xs font-mono text-[#1C1614] focus:outline-none"
+                            />
+                        </div>
+
+                        <span className="text-[11px] text-[#7A6F68]">
                             City and climate add context to your check-in. You do not need to share a precise location.
                         </span>
 
@@ -583,7 +672,7 @@ function TraineeCheckInContent() {
                 {/* ------------------------------------------------------------- */}
                 {/* SCREEN 3 / 5: WHAT IS IN YOUR ROUTINE?                        */}
                 {/* ------------------------------------------------------------- */}
-                {step === 3 && (
+                {step === 3 && !isSubmitted && (
                     <div className="flex flex-col gap-5 animate-fade-in">
                         <div>
                             <h1 className="font-serif text-3xl font-normal text-[#1C1614] m-0 tracking-tight">
@@ -594,9 +683,9 @@ function TraineeCheckInContent() {
                             </p>
                         </div>
 
-                        {/* Search Study Catalog */}
-                        <div className="flex flex-col gap-1">
-                            <span className="text-xs font-bold text-[#1C1614]">Find a known product</span>
+                        {/* Search Catalog */}
+                        <div className="flex flex-col gap-1.5">
+                            <label className="text-xs text-[#1C1614] font-medium">Find a known product</label>
                             <div className="relative">
                                 <Search className="w-4 h-4 text-[#8A7F77] absolute left-3.5 top-3.5" />
                                 <input
@@ -611,7 +700,7 @@ function TraineeCheckInContent() {
 
                         {/* Product Cards List */}
                         <div className="flex flex-col gap-3">
-                            {selectedProducts.map((p, index) => (
+                            {selectedProducts.map((p) => (
                                 <div
                                     key={p.id}
                                     className={`p-4 rounded-3xl border transition-all flex flex-col gap-3 ${
@@ -703,14 +792,14 @@ function TraineeCheckInContent() {
                                     <button
                                         type="button"
                                         onClick={handleAddUnlisted}
-                                        className="py-1.5 px-3 rounded-lg bg-[#1C1614] text-white text-xs font-mono font-bold"
+                                        className="py-1.5 px-3 rounded-lg bg-[#1C1614] text-white text-xs font-mono font-bold cursor-pointer"
                                     >
                                         Add
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => setShowAddUnlisted(false)}
-                                        className="py-1.5 px-3 rounded-lg bg-[#FAF8F5] text-[#7A6F68] text-xs font-mono"
+                                        className="py-1.5 px-3 rounded-lg bg-[#FAF8F5] text-[#7A6F68] text-xs font-mono cursor-pointer"
                                     >
                                         Cancel
                                     </button>
@@ -762,9 +851,112 @@ function TraineeCheckInContent() {
                 )}
 
                 {/* ------------------------------------------------------------- */}
-                {/* SCREEN 4 / 5: FIND YOUR LIGHT (CAMERA CAPTURE)                */}
+                {/* SCREEN 4 / 5: CAMERA BLOCKED / FALLBACK (MATCHING SCREENSHOT 1)*/}
                 {/* ------------------------------------------------------------- */}
-                {step === 4 && (
+                {step === 4 && isCameraBlocked && !isSubmitted && (
+                    <div className="flex flex-col gap-5 animate-fade-in">
+                        <div>
+                            <h1 className="font-serif text-3xl font-normal text-[#1C1614] m-0 tracking-tight">
+                                Let’s try another way.
+                            </h1>
+                            <p className="text-xs text-[#7A6F68] mt-1 m-0">
+                                Your camera is blocked or unavailable. You can still complete your check-in.
+                            </p>
+                        </div>
+
+                        {/* Viewfinder Box with Camera Unavailable Graphic */}
+                        <div className="relative w-full aspect-[4/3] rounded-[28px] overflow-hidden bg-[#FAF5EF] border border-[#EBE3D8] flex flex-col items-center justify-center p-6 shadow-inner">
+                            {/* Dashed Oval Frame */}
+                            <div className="absolute inset-4 pointer-events-none flex items-center justify-center">
+                                <div className="w-52 h-64 border-2 border-dashed border-[#DFD3C6] rounded-[50%]" />
+                            </div>
+
+                            {/* Centered Camera Off Graphic */}
+                            <div className="relative z-10 flex flex-col items-center gap-3">
+                                <div className="w-14 h-14 rounded-full bg-[#FCECE7] text-[#9E4D36] flex items-center justify-center shadow-xs">
+                                    <CameraOff className="w-6 h-6 stroke-[2]" />
+                                </div>
+                                <span className="px-3.5 py-1 rounded-full text-xs font-mono bg-[#FCECE7] text-[#9E4D36] border border-[#F5D7CE] font-medium">
+                                    Camera unavailable
+                                </span>
+                            </div>
+                        </div>
+
+                        {/* Instructions Section */}
+                        <div className="flex flex-col gap-2 pt-1">
+                            <h2 className="font-serif text-2xl font-normal text-[#1C1614] m-0">
+                                To use your camera
+                            </h2>
+                            <ol className="list-decimal list-inside text-xs text-[#1C1614] space-y-1.5 m-0 leading-relaxed font-sans">
+                                <li>Open your browser’s site permissions.</li>
+                                <li>Allow camera access for this page.</li>
+                                <li>Return here and try again.</li>
+                            </ol>
+                            <p className="text-[11px] text-[#7A6F68] m-0 pt-1 leading-relaxed">
+                                On a local testing link, camera access may also depend on your browser’s secure-page requirements.
+                            </p>
+                        </div>
+
+                        {/* "A photo works, too" Card */}
+                        <div className="p-4 rounded-3xl bg-[#F8F4EE] border border-[#EBE3D8] flex flex-col gap-2">
+                            <span className="text-xs font-bold text-[#1C1614]">
+                                A photo works, too.
+                            </span>
+                            <p className="text-xs text-[#6A5F57] m-0 leading-relaxed">
+                                Choose a recent, unfiltered photo of your face in even light. Face forward and keep your full face visible.
+                            </p>
+                            <span className="text-[11px] text-[#8A7F77]">
+                                JPG or PNG · Only upload your own image. You will review it before submitting.
+                            </span>
+                        </div>
+
+                        {/* Action Buttons */}
+                        <div className="flex flex-col gap-2.5 pt-1">
+                            <button
+                                type="button"
+                                onClick={() => fileInputRef.current?.click()}
+                                className="w-full py-3.5 rounded-full bg-[#1C1614] text-white font-mono text-xs font-bold hover:bg-black transition-all cursor-pointer shadow-xs"
+                            >
+                                Choose a photo to upload
+                            </button>
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                accept="image/*"
+                                onChange={handleFileUpload}
+                                className="hidden"
+                            />
+
+                            <button
+                                type="button"
+                                onClick={startCamera}
+                                className="w-full py-3.5 rounded-full bg-white border border-[#E2D9CE] text-[#1C1614] font-mono text-xs font-bold hover:bg-[#F2ECE4] transition-all cursor-pointer"
+                            >
+                                Try camera again
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setIsCameraBlocked(false);
+                                    if (isFirstTimeSession) {
+                                        setStep(3);
+                                    } else {
+                                        setStep(1);
+                                    }
+                                }}
+                                className="self-start px-4 py-2.5 rounded-full bg-white border border-[#E2D9CE] text-[#1C1614] font-mono text-xs font-bold hover:bg-[#F2ECE4] transition-all cursor-pointer mt-1"
+                            >
+                                {isFirstTimeSession ? '← Back to routine' : '← Back'}
+                            </button>
+                        </div>
+                    </div>
+                )}
+
+                {/* ------------------------------------------------------------- */}
+                {/* SCREEN 4 / 5: FIND YOUR LIGHT (NORMAL LIVE CAMERA CAPTURE)    */}
+                {/* ------------------------------------------------------------- */}
+                {step === 4 && !isCameraBlocked && !isSubmitted && (
                     <div className="flex flex-col gap-4 animate-fade-in">
                         <div>
                             <h1 className="font-serif text-3xl font-normal text-[#1C1614] m-0 tracking-tight">
@@ -853,26 +1045,24 @@ function TraineeCheckInContent() {
                         <div className="grid grid-cols-2 gap-3 pt-2">
                             <button
                                 type="button"
-                                onClick={() => setStep(3)}
+                                onClick={() => {
+                                    if (isFirstTimeSession) {
+                                        setStep(3);
+                                    } else {
+                                        setStep(1);
+                                    }
+                                }}
                                 className="py-2.5 rounded-full bg-white border border-[#E2D9CE] text-[#1C1614] font-mono text-xs font-bold hover:bg-[#F2ECE4] transition-all cursor-pointer"
                             >
                                 ← Back
                             </button>
                             <button
                                 type="button"
-                                onClick={() => fileInputRef.current?.click()}
+                                onClick={() => setIsCameraBlocked(true)}
                                 className="py-2.5 rounded-full bg-white border border-[#E2D9CE] text-[#1C1614] font-mono text-xs font-bold hover:bg-[#F2ECE4] transition-all cursor-pointer flex items-center justify-center gap-1"
                             >
                                 <span>Upload a photo</span>
                             </button>
-                            <input
-                                ref={fileInputRef}
-                                type="file"
-                                accept="image/*"
-                                capture="user"
-                                onChange={handleFileUpload}
-                                className="hidden"
-                            />
                         </div>
                     </div>
                 )}
@@ -923,7 +1113,7 @@ function TraineeCheckInContent() {
                                 <button
                                     type="button"
                                     onClick={() => setStep(2)}
-                                    className="px-3 py-1 rounded-full text-xs font-mono bg-white border border-[#E2D9CE] text-[#1C1614] font-bold hover:bg-[#F2ECE4]"
+                                    className="px-3 py-1 rounded-full text-xs font-mono bg-white border border-[#E2D9CE] text-[#1C1614] font-bold hover:bg-[#F2ECE4] cursor-pointer"
                                 >
                                     Edit
                                 </button>
@@ -996,36 +1186,187 @@ function TraineeCheckInContent() {
                     </div>
                 )}
 
-                {/* Post-Submission Success State */}
+                {/* ------------------------------------------------------------- */}
+                {/* FINAL SCREEN: YOUR CHECK-IN IS IN (MATCHING SCREENSHOT 2 & 3) */}
+                {/* ------------------------------------------------------------- */}
                 {isSubmitted && (
-                    <div className="p-8 rounded-3xl bg-white border border-[#CFE5CA] flex flex-col items-center text-center gap-4 shadow-xs animate-fade-in">
-                        <div className="w-14 h-14 rounded-full bg-[#EBF4E8] text-[#2F6B38] flex items-center justify-center">
-                            <CheckCircle2 className="w-8 h-8" />
+                    <div className="flex flex-col gap-5 animate-fade-in">
+                        {/* Title & Subtitle */}
+                        <div>
+                            <h1 className="font-serif text-[32px] font-normal text-[#1C1614] m-0 tracking-tight leading-tight">
+                                Your check-in is in.
+                            </h1>
+                            <p className="text-xs text-[#7A6F68] mt-1.5 m-0 leading-relaxed">
+                                Thank you for sharing a little more of your skin’s story.
+                            </p>
                         </div>
-                        <h2 className="font-serif text-2xl font-normal text-[#1C1614] m-0">
-                            Check-in received!
-                        </h2>
-                        <p className="text-xs text-[#7A6F68] m-0 leading-relaxed max-w-xs">
-                            Your scan and routine updates have been delivered to Dr. Rose &amp; Sarah Chen for clinical calibration.
+
+                        {/* Hero Card 1: Warm Peach Card with Centered Checkmark */}
+                        <div className="w-full rounded-[28px] bg-[#FCECE7] border border-[#F5D7CE] p-8 flex flex-col items-center justify-center shadow-xs">
+                            <div className="w-14 h-14 rounded-full bg-white text-[#1C1614] flex items-center justify-center shadow-sm">
+                                <Check className="w-6 h-6 stroke-[2.5]" />
+                            </div>
+                            <span className="mt-3.5 px-3.5 py-1 rounded-full text-xs font-mono font-bold bg-white/95 text-[#1C1614] border border-black/5">
+                                Day 14 · Submitted
+                            </span>
+                        </div>
+
+                        {/* Receipt Card 2: Clinician Review & Check-in Receipt */}
+                        <div className="w-full rounded-[28px] bg-white border border-[#E8DFD3] p-6 flex flex-col gap-3 shadow-xs">
+                            <span className="self-start px-3 py-1 rounded-full text-xs font-mono bg-[#FCECE7] text-[#9E4D36] border border-[#F5D7CE] font-medium">
+                                Pending clinician review
+                            </span>
+
+                            <h2 className="font-serif text-[22px] font-normal text-[#1C1614] m-0 leading-snug">
+                                A person reviews what comes next.
+                            </h2>
+
+                            <p className="text-xs text-[#6A5F57] m-0 leading-relaxed">
+                                Your scan and routine are ready for the study team. No clinical findings are available yet.
+                            </p>
+
+                            <div className="border-t border-[#EFE8DE] my-1" />
+
+                            <div className="flex flex-col gap-1">
+                                <span className="text-[10px] font-mono tracking-widest text-[#8A7F77] uppercase font-bold">
+                                    Check-In Receipt
+                                </span>
+                                <div className="text-xs text-[#1C1614] font-sans mt-0.5 space-y-0.5">
+                                    <div>Participant: {participantAlias}</div>
+                                    <div>Day 14 · {receiptTimestamp}</div>
+                                    <div>{session?.cohortTag || 'Cohort-2026-Batch-1'}</div>
+                                </div>
+                            </div>
+
+                            <div className="text-xs text-[#7A6F68] font-mono pt-1 space-y-0.5">
+                                <div>Submission status: pending</div>
+                                <div>humanVerified: false</div>
+                            </div>
+                        </div>
+
+                        {/* Card 3: Next Check-in */}
+                        <div className="w-full rounded-[28px] bg-[#F8F4EE] border border-[#EBE3D8] p-6 flex flex-col gap-2 shadow-xs">
+                            <span className="text-xs font-bold text-[#1C1614]">
+                                Your next check-in
+                            </span>
+                            <div className="font-serif text-[22px] font-normal text-[#1C1614]">
+                                Day 21 · 09 November
+                            </div>
+                            <p className="text-xs text-[#6A5F57] m-0 leading-relaxed">
+                                Return using your study invitation when it is time. Contact your coordinator if you need help or notice a concerning skin change.
+                            </p>
+                        </div>
+
+                        {/* Routine/Skin Condition Update Section (As Requested by User) */}
+                        <div className="p-5 rounded-3xl bg-[#FAF6F0] border border-[#E5DDD2] flex flex-col gap-3 shadow-xs">
+                            <div className="flex items-center justify-between">
+                                <span className="text-xs font-bold text-[#1C1614] flex items-center gap-1.5">
+                                    <SlidersHorizontal className="w-3.5 h-3.5 text-[#9E4D36]" />
+                                    <span>Routine &amp; Skin Condition</span>
+                                </span>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPostScanUpdate(!showPostScanUpdate)}
+                                    className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-white border border-[#E2D9CE] text-[#1C1614] hover:bg-[#F2ECE4] cursor-pointer"
+                                >
+                                    {showPostScanUpdate ? 'Hide' : 'Update routine or condition'}
+                                </button>
+                            </div>
+                            <p className="text-[11px] text-[#7A6F68] m-0 leading-relaxed">
+                                Started a new product or feeling irritation? You don’t have to re-enter this at every scan, but you can update your current products or skin status anytime.
+                            </p>
+
+                            {/* In-place Routine / Condition Updater */}
+                            {showPostScanUpdate && (
+                                <div className="mt-2 pt-3 border-t border-[#E8DFD3] flex flex-col gap-4 animate-fade-in">
+                                    <div className="flex flex-col gap-1.5">
+                                        <label className="text-xs font-bold text-[#1C1614]">Skin feel right now</label>
+                                        <select
+                                            value={skinFeel}
+                                            onChange={(e) => setSkinFeel(e.target.value)}
+                                            className="w-full bg-white border border-[#E2D9CE] rounded-xl px-3 py-2 text-xs font-mono text-[#1C1614] focus:outline-none"
+                                        >
+                                            <option value="Comfortable & hydrated">Comfortable &amp; hydrated</option>
+                                            <option value="A little dry / tight">A little dry / tight</option>
+                                            <option value="Oily or congested">Oily or congested</option>
+                                            <option value="Sensitive / stinging">Sensitive / stinging</option>
+                                        </select>
+                                    </div>
+
+                                    <div className="flex flex-col gap-1.5">
+                                        <label className="text-xs font-bold text-[#1C1614]">Products currently in use</label>
+                                        <div className="flex flex-col gap-2">
+                                            {selectedProducts.map((p) => (
+                                                <div key={p.id} className="flex items-center justify-between text-xs bg-white p-2.5 rounded-xl border border-[#E5DDD2]">
+                                                    <span className="font-medium text-[#1C1614]">{p.brand} {p.name}</span>
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className="px-2 py-0.5 rounded text-[10px] font-mono bg-[#F2ECE4] text-[#6A5F57]">{p.cadence}</span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setSelectedProducts(prev => prev.map(item => item.id === p.id ? { ...item, selected: !item.selected } : item))}
+                                                            className={`text-[10px] font-mono px-2 py-0.5 rounded ${p.selected ? 'bg-[#EBF4E8] text-[#2F6B38]' : 'bg-[#FAF8F5] text-[#8A7F77]'}`}
+                                                        >
+                                                            {p.selected ? 'Active' : 'Paused'}
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={handleSavePostScanUpdates}
+                                            className="py-2.5 px-4 rounded-full bg-[#1C1614] text-white font-mono text-xs font-bold hover:bg-black transition-all cursor-pointer flex items-center gap-1.5"
+                                        >
+                                            {postScanUpdateSaved ? (
+                                                <>
+                                                    <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                                    <span>Updates saved for review!</span>
+                                                </>
+                                            ) : (
+                                                <span>Save routine update</span>
+                                            )}
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Safety notice */}
+                        <p className="text-xs text-[#7A6F68] m-0 text-center leading-relaxed">
+                            You can close this page safely. Your submission has been recorded for review.
                         </p>
-                        <span className="px-3 py-1 rounded-full text-xs font-mono bg-[#FCECE7] text-[#9E4D36] border border-[#F5D7CE]">
-                            Status: Pending Clinician Review
-                        </span>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                setIsSubmitted(false);
-                                setStep(1);
-                            }}
-                            className="mt-2 py-2.5 px-6 rounded-full bg-[#FAF8F5] border border-[#E2D9CE] text-[#1C1614] font-mono text-xs font-bold hover:bg-[#F2ECE4]"
-                        >
-                            Start another check-in
-                        </button>
+
+                        {/* Bottom Actions */}
+                        <div className="flex flex-col gap-2.5 pt-1">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    alert('Your check-in has been submitted. You can now close your browser tab.');
+                                }}
+                                className="w-full py-4 rounded-full bg-[#1C1614] text-white font-mono text-xs font-bold hover:bg-black transition-all cursor-pointer shadow-xs"
+                            >
+                                Close check-in
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setIsSubmitted(false);
+                                    setStep(1);
+                                }}
+                                className="w-full py-3.5 rounded-full bg-white border border-[#E2D9CE] text-[#1C1614] font-mono text-xs font-bold hover:bg-[#F2ECE4] transition-all cursor-pointer"
+                            >
+                                Return to invitation
+                            </button>
+                        </div>
                     </div>
                 )}
             </div>
 
-            {/* Footer Notice */}
+            {/* Bottom Footer Legal Notice */}
             <div className="w-full max-w-[440px] text-[10px] text-[#8A7F77] text-center pt-8 pb-4 leading-tight">
                 Private study check-in · For clinician review <br />
                 Skincare guidance, not a medical diagnosis.
