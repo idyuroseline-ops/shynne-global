@@ -26,14 +26,21 @@ export default function ParticipantsManagementPage() {
 
     // Right Side Drawer State (Generate / Inspect Invite)
     const [showInviteDrawer, setShowInviteDrawer] = useState(true);
-    const [inviteName, setInviteName] = useState('Reviewer 03');
-    const [inviteRole, setInviteRole] = useState('Licensed Esthetician');
+    const [inviteName, setInviteName] = useState('P-025');
+    const [inviteRole, setInviteRole] = useState('Participant');
     const [inviteCohort, setInviteCohort] = useState('Cohort-2026-Batch-1');
     const [activeToken, setActiveToken] = useState('sess_tok_92847a9f');
     const [isCreating, setIsCreating] = useState(false);
+    const [clientOrigin, setClientOrigin] = useState('');
 
-    // Network IP for phone testing
+    // Network IP for local Wi-Fi testing
     const networkIp = '192.168.0.100';
+
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            setClientOrigin(window.location.origin);
+        }
+    }, []);
 
     const loadSessions = async () => {
         setIsLoading(true);
@@ -85,8 +92,13 @@ export default function ParticipantsManagementPage() {
         }
     };
 
-    const copyLink = (type: 'phone' | 'local') => {
-        const origin = type === 'phone' ? `http://${networkIp}:3000` : `http://localhost:3000`;
+    const copyLink = (type: 'public' | 'phone' | 'local') => {
+        let origin = clientOrigin || 'http://localhost:3001';
+        if (type === 'phone' && (!clientOrigin || clientOrigin.includes('localhost'))) {
+            origin = `http://${networkIp}:3001`;
+        } else if (type === 'local') {
+            origin = 'http://localhost:3001';
+        }
         const url = `${origin}/train/session?token=${activeToken}`;
         navigator.clipboard.writeText(url);
         setCopiedKey(type);
@@ -212,15 +224,25 @@ export default function ParticipantsManagementPage() {
                                 </thead>
                                 <tbody className="divide-y divide-[#F5EFE7]">
                                     {[
-                                        { id: 'P-024', role: 'Participant', consent: true, scans: 3, status: 'Active' },
-                                        { id: 'P-021', role: 'Participant', consent: true, scans: 3, status: 'Active' },
-                                        { id: 'P-018', role: 'Participant', consent: true, scans: 2, status: 'Active' },
-                                        { id: 'P-025', role: 'Participant', consent: false, scans: 0, status: 'Active' },
-                                        { id: 'P-016', role: 'Participant', consent: true, scans: 2, status: 'Active' },
-                                        { id: 'P-006', role: 'Participant', consent: true, scans: 4, status: 'Archived' },
-                                        { id: 'P-003', role: 'Participant', consent: true, scans: 3, status: 'Archived' },
+                                        { id: 'P-024', role: 'Participant', consent: true, scans: 3, status: 'Active', token: 'sess_tok_92847a9f' },
+                                        { id: 'P-021', role: 'Participant', consent: true, scans: 3, status: 'Active', token: 'sess_tok_81729b3c' },
+                                        { id: 'P-018', role: 'Participant', consent: true, scans: 2, status: 'Active', token: 'sess_tok_61294d1e' },
+                                        { id: 'P-025', role: 'Participant', consent: false, scans: 0, status: 'Active', token: 'sess_tok_34918e7f' },
+                                        { id: 'P-016', role: 'Participant', consent: true, scans: 2, status: 'Active', token: 'sess_tok_10482c9a' },
+                                        { id: 'P-006', role: 'Participant', consent: true, scans: 4, status: 'Archived', token: 'sess_tok_47192f8b' },
+                                        { id: 'P-003', role: 'Participant', consent: true, scans: 3, status: 'Archived', token: 'sess_tok_58201a4d' },
                                     ].map((row) => (
-                                        <tr key={row.id} className="hover:bg-[#FAF8F5] transition-colors">
+                                        <tr
+                                            key={row.id}
+                                            onClick={() => {
+                                                setInviteName(row.id);
+                                                setInviteRole(row.role);
+                                                setActiveToken(row.token);
+                                                setShowInviteDrawer(true);
+                                            }}
+                                            className="hover:bg-[#FAF8F5] transition-colors cursor-pointer"
+                                            title="Click to view & copy invite link"
+                                        >
                                             <td className="py-3.5 px-4">
                                                 <div className="font-bold text-[#1C1614]">{row.id}</div>
                                                 <div className="text-[10px] text-[#8A7F77]">{row.role}</div>
@@ -337,61 +359,84 @@ export default function ParticipantsManagementPage() {
                                 />
                             </div>
 
-                            {/* Phone / Local-Network Testing */}
+                            {/* Generate Button */}
+                            <button
+                                type="submit"
+                                disabled={isCreating || !inviteName.trim()}
+                                className="w-full py-2.5 rounded-xl bg-[#1C1614] text-white text-xs font-mono font-bold hover:bg-black transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-xs disabled:opacity-50 mt-1"
+                            >
+                                <Plus className="w-3.5 h-3.5" />
+                                <span>{isCreating ? 'Generating...' : `Generate unique invite for ${inviteName}`}</span>
+                            </button>
+
+                            {/* Live Participant Shareable Link */}
                             <div className="flex flex-col gap-1 pt-2">
-                                <span className="text-[11px] font-bold text-[#1C1614]">
-                                    Phone / local-network testing
-                                </span>
-                                <div className="p-2.5 rounded-xl bg-[#FAF8F5] border border-[#E5DDD2] text-[10px] font-mono text-[#6A5F57] break-all">
-                                    http://{networkIp}:3000/train/session?token={activeToken.slice(0, 8)}••••••••
+                                <div className="flex items-center justify-between">
+                                    <span className="text-[11px] font-bold text-[#1C1614]">
+                                        Participant shareable link
+                                    </span>
+                                    <span className="text-[10px] font-mono text-[#3D6B42] font-semibold">
+                                        For: {inviteName}
+                                    </span>
+                                </div>
+                                <div className="p-2.5 rounded-xl bg-[#FAF8F5] border border-[#E5DDD2] text-[10px] font-mono text-[#6A5F57] break-all select-all">
+                                    {clientOrigin || 'http://localhost:3001'}/train/session?token={activeToken}
                                 </div>
                                 <button
                                     type="button"
-                                    onClick={() => copyLink('phone')}
-                                    className="py-2 px-3 rounded-xl bg-white border border-[#E2D9CE] hover:bg-[#F2ECE4] text-[#1C1614] text-xs font-mono font-medium transition-all flex items-center justify-center gap-1 cursor-pointer"
+                                    onClick={() => copyLink('public')}
+                                    className="py-2.5 px-3 rounded-xl bg-[#1C1614] text-white text-xs font-mono font-bold hover:bg-black transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                                 >
-                                    {copiedKey === 'phone' ? (
+                                    {copiedKey === 'public' ? (
                                         <>
-                                            <Check className="w-3.5 h-3.5 text-[#2F6B38]" />
-                                            <span className="text-[#2F6B38] font-bold">Copied invite link!</span>
+                                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                                            <span>Copied participant link!</span>
                                         </>
                                     ) : (
-                                        <span>Copy full invite link</span>
+                                        <>
+                                            <Copy className="w-3.5 h-3.5" />
+                                            <span>Copy participant link</span>
+                                        </>
                                     )}
                                 </button>
                             </div>
 
-                            {/* On This Computer Only */}
-                            <div className="flex flex-col gap-1 pt-1">
-                                <span className="text-[11px] font-bold text-[#1C1614]">
-                                    On this computer only
-                                </span>
-                                <div className="p-2.5 rounded-xl bg-[#FAF8F5] border border-[#E5DDD2] text-[10px] font-mono text-[#6A5F57] break-all">
-                                    http://localhost:3000/train/session?token={activeToken.slice(0, 8)}••••••••
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => copyLink('local')}
-                                    className="py-2 px-3 rounded-xl bg-white border border-[#E2D9CE] hover:bg-[#F2ECE4] text-[#1C1614] text-xs font-mono font-medium transition-all flex items-center justify-center gap-1 cursor-pointer"
-                                >
-                                    {copiedKey === 'local' ? (
-                                        <>
-                                            <Check className="w-3.5 h-3.5 text-[#2F6B38]" />
-                                            <span className="text-[#2F6B38] font-bold">Copied!</span>
-                                        </>
-                                    ) : (
-                                        <span>Copy localhost link</span>
-                                    )}
-                                </button>
-                            </div>
+                            {/* Local / Wi-Fi Network Options (For Local Development Only) */}
+                            {(!clientOrigin || clientOrigin.includes('localhost')) && (
+                                <>
+                                    {/* Phone / Local-Network Testing */}
+                                    <div className="flex flex-col gap-1 pt-1">
+                                        <span className="text-[11px] font-bold text-[#1C1614]">
+                                            Phone / local-network testing
+                                        </span>
+                                        <div className="p-2.5 rounded-xl bg-[#FAF8F5] border border-[#E5DDD2] text-[10px] font-mono text-[#6A5F57] break-all">
+                                            http://{networkIp}:3001/train/session?token={activeToken.slice(0, 8)}••••••••
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => copyLink('phone')}
+                                            className="py-2 px-3 rounded-xl bg-white border border-[#E2D9CE] hover:bg-[#F2ECE4] text-[#1C1614] text-xs font-mono font-medium transition-all flex items-center justify-center gap-1 cursor-pointer"
+                                        >
+                                            {copiedKey === 'phone' ? (
+                                                <>
+                                                    <Check className="w-3.5 h-3.5 text-[#2F6B38]" />
+                                                    <span className="text-[#2F6B38] font-bold">Copied Wi-Fi link!</span>
+                                                </>
+                                            ) : (
+                                                <span>Copy Wi-Fi link</span>
+                                            )}
+                                        </button>
+                                    </div>
 
-                            {/* Same Wi-Fi Warning Box (Screenshot 3 & 4) */}
-                            <div className="p-3 rounded-2xl bg-[#FCECE7] border border-[#F5D7CE] flex flex-col gap-1 mt-1 text-xs">
-                                <span className="font-bold text-[#A6533D]">Same Wi-Fi required</span>
-                                <span className="text-[11px] text-[#7A6F68] leading-tight">
-                                    Connect the phone and local server to the same network. Localhost on a phone points to the phone, not this computer.
-                                </span>
-                            </div>
+                                    {/* Same Wi-Fi Warning Box */}
+                                    <div className="p-3 rounded-2xl bg-[#FCECE7] border border-[#F5D7CE] flex flex-col gap-1 mt-1 text-xs">
+                                        <span className="font-bold text-[#A6533D]">Same Wi-Fi required (Local dev only)</span>
+                                        <span className="text-[11px] text-[#7A6F68] leading-tight">
+                                            On Netlify, participants can open the link from anywhere in the world on any mobile network.
+                                        </span>
+                                    </div>
+                                </>
+                            )}
 
                             <div className="text-[10px] text-[#8A7F77] leading-tight pt-1">
                                 Tokens are masked in this view. The participant route opens without admin navigation; all submissions await clinician review.
