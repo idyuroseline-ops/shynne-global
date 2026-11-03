@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import os from 'os';
 import {
     ScanRecord,
     ProgressLogRecord,
@@ -15,37 +16,72 @@ export { correlateRegimenWithDeltas };
 export type { IngredientCorrelation };
 
 // ---------------------------------------------------------------------------
-// FILE-BACKED JSON STORE — data survives server restarts
+// RESILIENT FILE-BACKED & IN-MEMORY STORE — Serverless (Netlify) & Local Safe
 // ---------------------------------------------------------------------------
-// Resolves to <app-root>/data/db/ (e.g. apps/admin/data/db/)
-// Override with DATA_DIR env variable if needed.
-const DATA_DIR = process.env.DATA_DIR || path.join(process.cwd(), 'data', 'db');
+const memoryCache = new Map<string, Map<string, any>>();
 
-function ensureDataDir(): void {
-    if (!fs.existsSync(DATA_DIR)) {
-        fs.mkdirSync(DATA_DIR, { recursive: true });
+const isServerless = Boolean(
+    process.env.NETLIFY ||
+    process.env.AWS_LAMBDA_FUNCTION_NAME ||
+    process.env.VERCEL ||
+    process.env.LAMBDA_TASK_ROOT
+);
+
+const DATA_DIR = process.env.DATA_DIR || (
+    isServerless
+        ? path.join(os.tmpdir(), 'shynne-db')
+        : path.join(process.cwd(), 'data', 'db')
+);
+
+function ensureDataDir(): boolean {
+    try {
+        if (!fs.existsSync(DATA_DIR)) {
+            fs.mkdirSync(DATA_DIR, { recursive: true });
+        }
+        return true;
+    } catch (err) {
+        return false;
     }
 }
 
 function readStore<T>(filename: string): Map<string, T> {
-    ensureDataDir();
-    const filePath = path.join(DATA_DIR, filename);
-    if (!fs.existsSync(filePath)) return new Map();
-    try {
-        const raw = fs.readFileSync(filePath, 'utf-8');
-        const entries: [string, T][] = JSON.parse(raw);
-        return new Map(entries);
-    } catch {
-        console.warn(`[DB] Failed to parse ${filename}, starting fresh.`);
-        return new Map();
+    if (!memoryCache.has(filename)) {
+        memoryCache.set(filename, new Map<string, T>());
     }
+    const memStore = memoryCache.get(filename)!;
+
+    try {
+        if (ensureDataDir()) {
+            const filePath = path.join(DATA_DIR, filename);
+            if (fs.existsSync(filePath)) {
+                const raw = fs.readFileSync(filePath, 'utf-8');
+                const entries: [string, T][] = JSON.parse(raw);
+                const fileStore = new Map(entries);
+                for (const [k, v] of fileStore.entries()) {
+                    memStore.set(k, v);
+                }
+            }
+        }
+    } catch (err) {
+        // Fall back gracefully to memory cache
+    }
+
+    return memStore;
 }
 
 function writeStore<T>(filename: string, store: Map<string, T>): void {
-    ensureDataDir();
-    const filePath = path.join(DATA_DIR, filename);
-    const entries = Array.from(store.entries());
-    fs.writeFileSync(filePath, JSON.stringify(entries, null, 2), 'utf-8');
+    // Always persist to in-memory store
+    memoryCache.set(filename, store);
+
+    try {
+        if (ensureDataDir()) {
+            const filePath = path.join(DATA_DIR, filename);
+            const entries = Array.from(store.entries());
+            fs.writeFileSync(filePath, JSON.stringify(entries, null, 2), 'utf-8');
+        }
+    } catch (err) {
+        // Silently preserve in memory if environment filesystem is read-only
+    }
 }
 
 // Store file names
