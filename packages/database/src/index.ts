@@ -595,40 +595,7 @@ export async function updateTrainer(id: string, updates: Partial<Omit<TrainerPro
 
 // --- REVIEWER WORKBENCH METHODS ---
 
-const DEFAULT_REVIEWERS: ReviewerRecord[] = [
-    {
-        id: 'rev_default_1',
-        name: 'Clinical Reviewer 01',
-        title: 'Lead Evaluator',
-        token: 'rev_evaluator_alpha_921',
-        isActive: true,
-        createdAt: new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString(),
-        reviewsCount: 12,
-    },
-    {
-        id: 'rev_default_2',
-        name: 'Licensed Esthetician',
-        title: 'Skin Barrier Specialist',
-        token: 'rev_esthetician_beta_418',
-        isActive: true,
-        createdAt: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString(),
-        reviewsCount: 8,
-    },
-];
-
-function seedDefaultReviewersIfEmpty() {
-    const store = readStore<ReviewerRecord>(REVIEWERS_FILE);
-    if (store.size > 0) return;
-    for (const r of DEFAULT_REVIEWERS) {
-        store.set(r.id, r);
-    }
-    writeStore(REVIEWERS_FILE, store);
-}
-
-seedDefaultReviewersIfEmpty();
-
 export async function getAllReviewers(): Promise<ReviewerRecord[]> {
-    seedDefaultReviewersIfEmpty();
     const store = readStore<ReviewerRecord>(REVIEWERS_FILE);
     return Array.from(store.values()).sort(
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -636,7 +603,6 @@ export async function getAllReviewers(): Promise<ReviewerRecord[]> {
 }
 
 export async function getReviewerByToken(token: string): Promise<ReviewerRecord | null> {
-    seedDefaultReviewersIfEmpty();
     const store = readStore<ReviewerRecord>(REVIEWERS_FILE);
     for (const reviewer of store.values()) {
         if (reviewer.token === token && reviewer.isActive) return reviewer;
@@ -650,7 +616,6 @@ export async function createReviewer(data: {
     email?: string;
     assignedCohorts?: string[];
 }): Promise<ReviewerRecord> {
-    seedDefaultReviewersIfEmpty();
     const store = readStore<ReviewerRecord>(REVIEWERS_FILE);
     const token = `rev_${Date.now().toString(36)}_${Math.random().toString(36).substr(2, 6)}`;
     const reviewer: ReviewerRecord = {

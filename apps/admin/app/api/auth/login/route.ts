@@ -1,9 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const ADMIN_PASSCODE = process.env.ADMIN_PASSCODE || 'shynne2026!';
-
 export async function POST(req: NextRequest) {
     try {
+        const adminPasscode = process.env.ADMIN_PASSCODE;
+        if (!adminPasscode) {
+            return NextResponse.json(
+                { error: 'Admin authentication is not configured. Please set ADMIN_PASSCODE in environment variables.' },
+                { status: 500 }
+            );
+        }
+
         const body = await req.json();
         const { passcode } = body;
 
@@ -14,7 +20,7 @@ export async function POST(req: NextRequest) {
             );
         }
 
-        if (passcode.trim() !== ADMIN_PASSCODE) {
+        if (passcode.trim() !== adminPasscode.trim()) {
             return NextResponse.json(
                 { error: 'Invalid access key. Please verify and try again.' },
                 { status: 401 }
