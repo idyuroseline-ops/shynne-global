@@ -6,6 +6,7 @@
 \\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node
   Skipping creating a lockfile at C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\apps\admin\.next\lock because we're using WASM bindings
 ▲ Next.js 16.1.4 (webpack)
+⚠ The "middleware" file convention is deprecated. Please use "proxy" instead. Learn more: https://nextjs.org/docs/messages/middleware-to-proxy
 - Environments: .env.local
 
   Creating an optimized production build ...
@@ -15,33 +16,41 @@
 \\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node
 ⚠ Attempted to load @next/swc-win32-x64-msvc, but an error occurred: \\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node is not a valid Win32 application.
 \\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node
-✓ Compiled successfully in 23.8s
+✓ Compiled successfully in 13.9s
   Running TypeScript ...
   Collecting page data using 3 workers ...
-  Generating static pages using 3 workers (0/12) ...
-  Generating static pages using 3 workers (3/12) 
-  Generating static pages using 3 workers (6/12) 
-  Generating static pages using 3 workers (9/12) 
-✓ Generating static pages using 3 workers (12/12) in 1843.1ms
+  Generating static pages using 3 workers (0/18) ...
+  Generating static pages using 3 workers (4/18) 
+  Generating static pages using 3 workers (8/18) 
+  Generating static pages using 3 workers (13/18) 
+✓ Generating static pages using 3 workers (18/18) in 2.4s
   Finalizing page optimization ...
   Collecting build traces ...
 
 Route (app)
 ┌ ƒ /
 ├ ○ /_not-found
+├ ƒ /api/auth/login
+├ ƒ /api/auth/logout
 ├ ƒ /api/dataset-export
 ├ ƒ /api/products
 ├ ƒ /api/products/extract
+├ ƒ /api/reviewers
 ├ ƒ /api/scans
 ├ ƒ /api/scans/[id]
 ├ ƒ /api/trainees
 ├ ƒ /api/trainees/[id]
 ├ ƒ /api/trainers
+├ ○ /login
 ├ ○ /products
+├ ○ /review
+├ ○ /reviewers
 ├ ○ /train/session
 ├ ○ /trainees
 └ ○ /training-studio
 
+
+ƒ Proxy (Middleware)
 
 ○  (Static)   prerendered as static content
 ƒ  (Dynamic)  server-rendered on demand

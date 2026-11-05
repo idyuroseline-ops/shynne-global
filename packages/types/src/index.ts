@@ -97,12 +97,32 @@ export interface TraineeSessionRecord {
     traineeName: string;
     traineeRole: string;
     cohortTag: string;
+    category?: 'acne' | 'product_user' | 'hyperpigmentation' | 'barrier' | 'general' | string;
     status: 'active' | 'completed' | 'revoked';
     legalConsentAccepted: boolean;
     consentTimestamp?: string;
     createdAt: string;
     endedAt?: string;
     annotationsCount: number;
+    savedRoutine?: Array<{
+        brand: string;
+        name: string;
+        cadence: 'AM' | 'PM' | 'Both';
+        frequency?: string;
+    }>;
+}
+
+export interface ReviewerRecord {
+    id: string;
+    name: string;
+    title: string;
+    token: string;
+    email?: string;
+    isActive: boolean;
+    assignedCohorts?: string[];
+    createdAt: string;
+    lastActiveAt?: string;
+    reviewsCount?: number;
 }
 
 export interface IngestedProductItem {

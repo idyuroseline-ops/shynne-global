@@ -40,62 +40,36 @@ function TraineeCheckInContent() {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
-    const [capturedImage, setCapturedImage] = useState<string | null>('/images/scan-before-wide.jpg');
+    const [capturedImage, setCapturedImage] = useState<string | null>(null);
     const [isSavingScan, setIsSavingScan] = useState(false);
 
     // Step 1: Consent & Alias State
-    const [participantAlias, setParticipantAlias] = useState('P-024');
+    const [participantAlias, setParticipantAlias] = useState('');
     const [consentImageCapture, setConsentImageCapture] = useState(true);
     const [consentStudyCalibration, setConsentStudyCalibration] = useState(true);
-    const [signatureAlias, setSignatureAlias] = useState('P-024');
+    const [signatureAlias, setSignatureAlias] = useState('');
 
-    // Step 2: Skin Today State
-    const [concerns, setConcerns] = useState<string[]>([
-        'Uneven tone / dark marks',
-        'Active breakouts',
-        'Dryness or tightness',
-    ]);
-    const [skinFeel, setSkinFeel] = useState('A little dry / tight');
-    const [skinType, setSkinType] = useState('Combination');
-    const [city, setCity] = useState('Accra');
-    const [climate, setClimate] = useState('Warm & humid');
-    const [extraNotes, setExtraNotes] = useState('Cheeks feel tight after washing.');
+    // Step 2: Skin Today State (Started clean, participant chooses their actual status)
+    const [concerns, setConcerns] = useState<string[]>([]);
+    const [skinFeel, setSkinFeel] = useState('');
+    const [skinType, setSkinType] = useState('');
+    const [city, setCity] = useState('');
+    const [climate, setClimate] = useState('');
+    const [extraNotes, setExtraNotes] = useState('');
 
-    // Step 3: Skincare Routine State
+    // Step 3: Skincare Routine State (Clean initial state)
     const [productCatalog, setProductCatalog] = useState<IngestedProductItem[]>([]);
     const [searchProductQuery, setSearchProductQuery] = useState('');
-    const [selectedProducts, setSelectedProducts] = useState([
-        {
-            id: 'prod_1',
-            brand: 'Nuru',
-            name: 'Tone Serum',
-            size: '30 mL',
-            actives: 'Azelaic Acid 10% · Niacinamide 2%',
-            cadence: 'PM' as 'AM' | 'PM' | 'Both',
-            frequency: '3 nights per week',
-            selected: true,
-        },
-        {
-            id: 'prod_2',
-            brand: 'Dala',
-            name: 'Barrier Cream',
-            size: '50 mL',
-            actives: 'Ceramide NP',
-            cadence: 'Both' as 'AM' | 'PM' | 'Both',
-            frequency: 'Every day',
-            selected: true,
-        },
-        {
-            id: 'prod_3',
-            brand: 'Nuru',
-            name: 'Daily Fluid',
-            size: '50 mL',
-            actives: 'Glycerin',
-            cadence: 'AM' as 'AM' | 'PM' | 'Both',
-            frequency: 'Every day',
-            selected: false,
-        },
-    ]);
+    const [selectedProducts, setSelectedProducts] = useState<Array<{
+        id: string;
+        brand: string;
+        name: string;
+        size: string;
+        actives: string;
+        cadence: 'AM' | 'PM' | 'Both';
+        frequency: string;
+        selected: boolean;
+    }>>([]);
     const [notUsingProducts, setNotUsingProducts] = useState(false);
     const [showAddUnlisted, setShowAddUnlisted] = useState(false);
     const [unlistedName, setUnlistedName] = useState('');
@@ -104,8 +78,11 @@ function TraineeCheckInContent() {
     const [showPostScanUpdate, setShowPostScanUpdate] = useState(false);
     const [postScanUpdateSaved, setPostScanUpdateSaved] = useState(false);
 
-    // Formatted timestamps for receipts
-    const [receiptTimestamp, setReceiptTimestamp] = useState('02 Nov 2026 · 09:12');
+    // Formatted timestamps for receipts (Dynamic)
+    const [receiptTimestamp, setReceiptTimestamp] = useState(() => {
+        const d = new Date();
+        return `${d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} · ${d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+    });
 
     // Load Session
     useEffect(() => {
@@ -315,6 +292,30 @@ function TraineeCheckInContent() {
         }, 1200);
     };
 
+    if (isLoading) {
+        return (
+            <div className="min-h-screen bg-[#FAF8F5] flex items-center justify-center font-mono text-xs text-[#7A6F68]">
+                Loading check-in session...
+            </div>
+        );
+    }
+
+    if (!token || !session) {
+        return (
+            <div className="min-h-screen bg-[#FAF8F5] text-[#1C1614] flex flex-col items-center justify-center p-6 text-center font-sans">
+                <div className="max-w-md bg-white rounded-3xl border border-[#E5DDD2] p-8 shadow-xs flex flex-col items-center gap-4">
+                    <div className="w-12 h-12 rounded-full bg-[#FAF8F5] border border-[#E5DDD2] flex items-center justify-center text-[#1C1614]">
+                        <CheckCircle2 className="w-6 h-6 text-[#3D6B42]" />
+                    </div>
+                    <h1 className="font-serif text-2xl font-light text-[#1C1614]">Invitation Link Required</h1>
+                    <p className="text-xs text-[#7A6F68] leading-relaxed">
+                        This skin study check-in portal requires a personalized participant link. Please use the unique link provided in your study invitation to begin your check-in.
+                    </p>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div className="min-h-screen bg-[#FAF8F5] text-[#1C1614] flex flex-col items-center p-4 sm:p-6 md:p-8 font-sans antialiased">
             {/* Top Minimalist Header */}
@@ -322,8 +323,8 @@ function TraineeCheckInContent() {
                 <span className="font-serif text-lg tracking-wider font-semibold text-[#1C1614]">
                     SHYNNE
                 </span>
-                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-[#F2ECE4] text-[#6A5F57] border border-[#E5DDD2]">
-                    Demo data
+                <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-[#EBF4E8] text-[#2F6B38] border border-[#CFE5CA] font-medium">
+                    {session.cohortTag || 'Active Participant'}
                 </span>
             </div>
 

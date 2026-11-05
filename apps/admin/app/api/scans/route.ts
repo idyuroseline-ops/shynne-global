@@ -116,3 +116,30 @@ export async function POST(request: Request) {
     }
 }
 
+export async function PATCH(request: Request) {
+    try {
+        const body = await request.json();
+        const { scanId, humanVerified, verifiedBy, reviewerNotes } = body;
+
+        if (!scanId) {
+            return NextResponse.json({ error: 'scanId is required' }, { status: 400 });
+        }
+
+        const { updateScanVerification } = await import('@shynne/database');
+        const updated = await updateScanVerification(scanId, {
+            humanVerified: Boolean(humanVerified),
+            verifiedBy: verifiedBy || 'Clinical Reviewer',
+            annotationOverrides: reviewerNotes ? { reviewer_notes: reviewerNotes } : undefined,
+        });
+
+        if (!updated) {
+            return NextResponse.json({ error: 'Scan record not found' }, { status: 404 });
+        }
+
+        return NextResponse.json({ success: true, data: updated });
+    } catch (err: any) {
+        console.error('[API_ADMIN_SCANS_PATCH_ERROR]', err);
+        return NextResponse.json({ error: err?.message || 'Failed to update scan' }, { status: 500 });
+    }
+}
+

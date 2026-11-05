@@ -25,7 +25,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
     try {
         const body = await request.json();
-        const { traineeName, traineeRole, cohortTag } = body;
+        const { traineeName, traineeRole, cohortTag, category } = body;
 
         if (!traineeName) {
             return NextResponse.json({ error: 'Trainee name is required' }, { status: 400 });
@@ -33,8 +33,9 @@ export async function POST(request: Request) {
 
         const newSession = await createTraineeSession({
             traineeName,
-            traineeRole: traineeRole || 'Clinical Reviewer',
+            traineeRole: traineeRole || 'Study Participant',
             cohortTag: cohortTag || 'General-Batch-1',
+            category: category || 'general',
         });
 
         return NextResponse.json({ success: true, data: newSession });

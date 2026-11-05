@@ -2,22 +2,29 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
     LayoutGrid,
     Sparkles,
     Users,
     FlaskConical,
+    UserCheck,
+    LogOut,
     Menu,
     X,
 } from 'lucide-react';
 
 export function AdminSidebarAndHeader({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
+    const router = useRouter();
     const [mobileOpen, setMobileOpen] = useState(false);
 
-    // Isolate trainee participant portal from admin shell
-    if (pathname?.startsWith('/train/')) {
+    // Isolate participant, reviewer and login pages from admin shell
+    if (
+        pathname?.startsWith('/train/') ||
+        pathname?.startsWith('/review') ||
+        pathname === '/login'
+    ) {
         return <>{children}</>;
     }
 
@@ -26,13 +33,25 @@ export function AdminSidebarAndHeader({ children }: { children: React.ReactNode 
         { href: '/training-studio', label: 'Training studio', icon: Sparkles },
         { href: '/trainees', label: 'Participants', icon: Users },
         { href: '/products', label: 'Products', icon: FlaskConical },
+        { href: '/reviewers', label: 'Reviewers', icon: UserCheck },
     ];
 
     const getBreadcrumb = () => {
         if (pathname === '/training-studio') return 'Operations / Training studio';
         if (pathname === '/trainees') return 'Operations / Participants';
         if (pathname === '/products') return 'Operations / Products';
+        if (pathname === '/reviewers') return 'Operations / Reviewers';
         return 'Operations / Overview';
+    };
+
+    const handleLogout = async () => {
+        try {
+            await fetch('/api/auth/logout', { method: 'POST' });
+            router.push('/login');
+            router.refresh();
+        } catch (err) {
+            console.error('Logout error', err);
+        }
     };
 
     return (
@@ -75,36 +94,35 @@ export function AdminSidebarAndHeader({ children }: { children: React.ReactNode 
 
                 {/* Sidebar Bottom Widgets */}
                 <div className="flex flex-col gap-4 pt-6 border-t border-[#E8DFD3]">
-                    {/* Active Cohort Card */}
+                    {/* Active Study Status Card */}
                     <div className="p-3.5 rounded-2xl bg-white border border-[#E5DDD2] shadow-xs flex flex-col gap-1.5">
                         <span className="text-[9px] font-mono tracking-widest text-[#8A7F77] uppercase font-bold">
-                            Active Cohort
+                            Active Study Batch
                         </span>
                         <div className="text-xs font-bold text-[#1C1614]">
                             2026 · Batch 1
                         </div>
-                        <div className="text-[11px] text-[#7A6F68] leading-tight">
-                            24 participants <br />
-                            60 longitudinal scans
-                        </div>
                         <div className="pt-1">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#FAF8F5] border border-[#E2D9CE] text-[#7A6F68]">
-                                Demo data
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-[#EBF4E8] text-[#2F6B38] border border-[#CFE5CA] font-medium">
+                                Active Environment
                             </span>
                         </div>
                     </div>
 
-                    {/* Local Workspace Note */}
-                    <div className="flex flex-col gap-1 text-[10px] text-[#8A7F77]">
-                        <span className="font-mono text-[#6A5F57]">Local workspace</span>
-                        <span>JSON persistence</span>
-                    </div>
-
-                    {/* Reviewer Profile Card */}
-                    <div className="flex flex-col gap-0.5 text-[10px] text-[#8A7F77] leading-tight">
-                        <span className="font-bold text-[#1C1614]">Dr. Rose</span>
-                        <span>Authorized admin · Reviewer</span>
-                        <span className="text-[9px] text-[#A39991]">Illustrative, deidentified records.</span>
+                    {/* Admin Profile & Logout */}
+                    <div className="flex items-center justify-between pt-2 border-t border-[#E8DFD3]">
+                        <div className="flex flex-col gap-0.5 text-[10px] leading-tight">
+                            <span className="font-bold text-[#1C1614]">Clinical Administrator</span>
+                            <span className="text-[#8A7F77] font-mono">Authenticated Session</span>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={handleLogout}
+                            className="p-1.5 rounded-lg text-[#8A7F77] hover:text-[#1C1614] hover:bg-[#EBE3D8] transition-colors"
+                            title="Sign out of admin"
+                        >
+                            <LogOut className="w-3.5 h-3.5" />
+                        </button>
                     </div>
                 </div>
             </aside>
@@ -160,15 +178,23 @@ export function AdminSidebarAndHeader({ children }: { children: React.ReactNode 
                     </span>
 
                     <div className="flex items-center gap-3">
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#F0EAE2] text-[11px] font-mono text-[#6A5F57] border border-[#E2D9CE]">
-                            Demo data
+                        <span className="px-2.5 py-0.5 rounded-full bg-[#EBF4E8] text-[11px] font-mono text-[#2F6B38] border border-[#CFE5CA] font-medium">
+                            Authorized Session
                         </span>
-                        <div className="w-7 h-7 rounded-full bg-[#EADFD7] flex items-center justify-center text-xs font-bold text-[#1C1614]">
-                            DR
+                        <div className="w-7 h-7 rounded-full bg-[#1C1614] flex items-center justify-center text-xs font-bold text-white">
+                            A
                         </div>
                         <span className="text-xs font-medium text-[#1C1614]">
-                            Dr. Rose
+                            Admin
                         </span>
+                        <button
+                            type="button"
+                            onClick={handleLogout}
+                            className="p-1.5 rounded-lg text-[#8A7F77] hover:text-[#1C1614] hover:bg-[#EBE3D8] transition-colors ml-1"
+                            title="Sign out"
+                        >
+                            <LogOut className="w-3.5 h-3.5" />
+                        </button>
                     </div>
                 </header>
 
