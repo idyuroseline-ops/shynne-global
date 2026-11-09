@@ -14,13 +14,16 @@ const geistMono = Geist_Mono({
 
 const notoSerifGeorgian = Noto_Serif_Georgian({
   variable: "--font-serif",
-  subsets: ["latin", "georgian"],
-  weight: ["400", "500", "600", "700"],
+  subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
   title: "SHYNNE | Warm Bio-Digital Skincare",
   description: "Intelligent skincare guidance and climate-adaptive routine care.",
+  icons: {
+    icon: "/favicon.ico",
+    apple: "/images/shynne-icon.png",
+  },
 };
 
 export default function RootLayout({
