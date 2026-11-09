@@ -152,11 +152,17 @@ export function Footer() {
                     <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
                         {/* Brand Column */}
                         <div className="lg:col-span-7 flex flex-col text-left">
-                            {/* Clean Text Logo (No radio button) */}
+                            {/* Brand Logo */}
                             <div className="mb-6">
-                                <span className="font-sans font-bold tracking-[0.22em] text-base text-[#FAF7F2] uppercase">
-                                    SHYNNE
-                                </span>
+                                <Link href="/" className="inline-block group focus:outline-none">
+                                    <Image
+                                        src="/images/shynne-logo-light.png"
+                                        alt="SHYNNE"
+                                        width={140}
+                                        height={51}
+                                        className="h-8 sm:h-9 w-auto object-contain transition-opacity duration-200 group-hover:opacity-90"
+                                    />
+                                </Link>
                             </div>
 
                             {/* Purpose Statement - High Contrast Clear Warm Ivory */}

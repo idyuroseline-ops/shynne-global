@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, Suspense } from 'react';
+import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import {
     ArrowRight,
@@ -320,9 +321,14 @@ function TraineeCheckInContent() {
         <div className="min-h-screen bg-[#FAF8F5] text-[#1C1614] flex flex-col items-center p-4 sm:p-6 md:p-8 font-sans antialiased">
             {/* Top Minimalist Header */}
             <div className="w-full max-w-[440px] flex items-center justify-between pb-4">
-                <span className="font-serif text-lg tracking-wider font-semibold text-[#1C1614]">
-                    SHYNNE
-                </span>
+                <Image
+                    src="/images/shynne-logo.png"
+                    alt="SHYNNE"
+                    width={105}
+                    height={38}
+                    className="h-6 w-auto object-contain"
+                    priority
+                />
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-[#EBF4E8] text-[#2F6B38] border border-[#CFE5CA] font-medium">
                     {session.cohortTag || 'Active Participant'}
                 </span>

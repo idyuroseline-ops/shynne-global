@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
 
@@ -63,9 +64,14 @@ export function HomeHero() {
                         href="/"
                         className="flex items-center group focus:outline-none focus-visible:ring-2 focus-visible:ring-white/50 rounded-lg py-1 px-1.5"
                     >
-                        <span className="font-sans font-bold text-base sm:text-[17px] tracking-[0.24em] text-white">
-                            SHYNNE
-                        </span>
+                        <Image
+                            src="/images/shynne-logo-light.png"
+                            alt="SHYNNE"
+                            width={128}
+                            height={47}
+                            className="h-7 sm:h-8 w-auto object-contain transition-opacity duration-200 group-hover:opacity-90"
+                            priority
+                        />
                     </Link>
 
                     {/* Desktop Navigation Links */}

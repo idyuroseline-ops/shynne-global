@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, Suspense } from 'react';
+import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import {
     ShieldCheck,
@@ -146,9 +147,14 @@ function ReviewerPortalContent() {
             {/* Top Minimal Evaluator Header (No admin navigation) */}
             <header className="bg-white/90 backdrop-blur-md border-b border-[#E5DDD2] px-6 py-4 sticky top-0 z-30 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                    <span className="font-serif text-xl tracking-wider font-semibold text-[#1C1614]">
-                        SHYNNE
-                    </span>
+                    <Image
+                        src="/images/shynne-logo.png"
+                        alt="SHYNNE"
+                        width={110}
+                        height={40}
+                        className="h-7 w-auto object-contain"
+                        priority
+                    />
                     <span className="h-4 w-px bg-[#E5DDD2]" />
                     <div className="flex items-center gap-2">
                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#EBF4E8] text-[#2F6B38] border border-[#CFE5CA] font-semibold uppercase tracking-wider">

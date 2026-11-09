@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Lock, Eye, EyeOff, ShieldCheck, ArrowRight, Sparkles } from 'lucide-react';
 
@@ -52,14 +53,21 @@ export default function AdminLoginPage() {
 
             <div className="w-full max-w-md relative z-10">
                 {/* Branding Header */}
-                <div className="text-center mb-8">
-                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#1C1614]/5 border border-[#1C1614]/10 mb-4 text-xs font-mono uppercase tracking-widest text-[#1C1614]/80">
+                <div className="text-center mb-8 flex flex-col items-center">
+                    <div className="mb-4">
+                        <Image
+                            src="/images/shynne-logo.png"
+                            alt="SHYNNE"
+                            width={160}
+                            height={59}
+                            className="h-10 sm:h-11 w-auto object-contain"
+                            priority
+                        />
+                    </div>
+                    <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#1C1614]/5 border border-[#1C1614]/10 mb-3 text-xs font-mono uppercase tracking-widest text-[#1C1614]/80">
                         <ShieldCheck className="w-3.5 h-3.5 text-[#3D6B42]" />
                         <span>Clinical Admin Portal</span>
                     </div>
-                    <h1 className="text-3xl sm:text-4xl font-serif font-light text-[#1C1614] tracking-tight mb-2">
-                        SHYNNE <span className="italic font-normal">Intelligence</span>
-                    </h1>
                     <p className="text-sm text-[#1C1614]/60 font-sans max-w-sm mx-auto">
                         Restricted administrative access. Enter your clinical passkey to access study records and model evaluations.
                     </p>

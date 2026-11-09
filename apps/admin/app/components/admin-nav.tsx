@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
@@ -61,8 +62,15 @@ export function AdminSidebarAndHeader({ children }: { children: React.ReactNode 
                 <div className="flex flex-col gap-6">
                     {/* Brand Logo */}
                     <div>
-                        <Link href="/" className="font-serif text-xl tracking-wider font-semibold text-[#1C1614] no-underline block">
-                            SHYNNE
+                        <Link href="/" className="inline-block no-underline group focus:outline-none py-1">
+                            <Image
+                                src="/images/shynne-logo.png"
+                                alt="SHYNNE"
+                                width={128}
+                                height={47}
+                                className="h-8 w-auto object-contain transition-opacity duration-200 group-hover:opacity-90"
+                                priority
+                            />
                         </Link>
                     </div>
 
@@ -129,8 +137,14 @@ export function AdminSidebarAndHeader({ children }: { children: React.ReactNode 
 
             {/* Mobile Header Toggle */}
             <div className="md:hidden bg-[#F8F4EE] border-b border-[#EBE3D8] p-4 flex items-center justify-between sticky top-0 z-40">
-                <Link href="/" className="font-serif text-lg tracking-wider font-semibold text-[#1C1614] no-underline">
-                    SHYNNE
+                <Link href="/" className="inline-block no-underline py-0.5">
+                    <Image
+                        src="/images/shynne-logo.png"
+                        alt="SHYNNE"
+                        width={105}
+                        height={38}
+                        className="h-6 w-auto object-contain"
+                    />
                 </Link>
                 <div className="flex items-center gap-2">
                     <span className="text-xs font-mono text-[#7A6F68]">{getBreadcrumb()}</span>
