@@ -21,6 +21,10 @@ const notoSerifGeorgian = Noto_Serif_Georgian({
 export const metadata: Metadata = {
   title: "SHYNNE | Warm Bio-Digital Skincare",
   description: "Intelligent skincare guidance and climate-adaptive routine care.",
+  icons: {
+    icon: "/favicon.ico",
+    apple: "/images/shynne-icon.png",
+  },
 };
 
 export default function RootLayout({

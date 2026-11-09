@@ -22,6 +22,10 @@ const notoSerifGeorgian = Noto_Serif_Georgian({
 export const metadata: Metadata = {
     title: 'SHYNNE Admin | Clinical Operations & AI Training Hub',
     description: 'Ground-truth annotation, dataset orchestration, and trainee link management for SHYNNE AI.',
+    icons: {
+        icon: '/favicon.ico',
+        apple: '/images/shynne-icon.png',
+    },
 };
 
 export default function AdminRootLayout({
