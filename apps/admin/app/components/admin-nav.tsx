@@ -70,6 +70,7 @@ export function AdminSidebarAndHeader({ children }: { children: React.ReactNode 
                                 height={47}
                                 className="h-8 w-auto object-contain transition-opacity duration-200 group-hover:opacity-90"
                                 priority
+                                unoptimized
                             />
                         </Link>
                     </div>
@@ -144,6 +145,7 @@ export function AdminSidebarAndHeader({ children }: { children: React.ReactNode 
                         width={105}
                         height={38}
                         className="h-6 w-auto object-contain"
+                        unoptimized
                     />
                 </Link>
                 <div className="flex items-center gap-2">

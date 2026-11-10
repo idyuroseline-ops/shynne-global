@@ -4,12 +4,15 @@ import type { NextRequest } from 'next/server';
 export function middleware(req: NextRequest) {
     const { pathname, searchParams } = req.nextUrl;
 
-    // 1. Allow static Next.js assets, icons, and auth API endpoints
+    // 1. Allow static Next.js assets, public images, icons, and auth API endpoints
     if (
         pathname.startsWith('/_next') ||
+        pathname.startsWith('/images') ||
+        pathname.startsWith('/icons') ||
         pathname.startsWith('/api/auth') ||
         pathname === '/favicon.ico' ||
-        pathname.startsWith('/icons')
+        pathname === '/icon.png' ||
+        /\.(png|jpg|jpeg|gif|webp|svg|ico)$/i.test(pathname)
     ) {
         return NextResponse.next();
     }
@@ -58,5 +61,5 @@ export function middleware(req: NextRequest) {
 }
 
 export const config = {
-    matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'],
+    matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.png|images/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
 };

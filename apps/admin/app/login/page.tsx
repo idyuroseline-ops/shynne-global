@@ -62,6 +62,7 @@ export default function AdminLoginPage() {
                             height={59}
                             className="h-10 sm:h-11 w-auto object-contain"
                             priority
+                            unoptimized
                         />
                     </div>
                     <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#1C1614]/5 border border-[#1C1614]/10 mb-3 text-xs font-mono uppercase tracking-widest text-[#1C1614]/80">

@@ -154,6 +154,7 @@ function ReviewerPortalContent() {
                         height={40}
                         className="h-7 w-auto object-contain"
                         priority
+                        unoptimized
                     />
                     <span className="h-4 w-px bg-[#E5DDD2]" />
                     <div className="flex items-center gap-2">

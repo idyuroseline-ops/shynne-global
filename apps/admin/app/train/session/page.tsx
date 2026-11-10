@@ -328,6 +328,7 @@ function TraineeCheckInContent() {
                     height={38}
                     className="h-6 w-auto object-contain"
                     priority
+                    unoptimized
                 />
                 <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-[#EBF4E8] text-[#2F6B38] border border-[#CFE5CA] font-medium">
                     {session.cohortTag || 'Active Participant'}
