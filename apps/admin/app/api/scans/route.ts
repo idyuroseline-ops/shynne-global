@@ -36,7 +36,7 @@ export async function POST(request: Request) {
         const body = await request.json();
         const {
             userId = 'trainee-participant',
-            imageUrl = '/images/scan-before-wide.jpg',
+            imageUrl,
             images,
             cohortTag = 'Cohort-2026-Batch-1',
             activeRegimen = [],

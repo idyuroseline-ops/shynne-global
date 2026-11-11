@@ -422,6 +422,23 @@ export async function endTraineeSession(sessionId: string): Promise<TraineeSessi
     return session;
 }
 
+export async function updateTraineeSession(
+    sessionId: string,
+    updates: Partial<TraineeSessionRecord>
+): Promise<TraineeSessionRecord | null> {
+    const store = readStore<TraineeSessionRecord>(TRAINEES_FILE);
+    const session = store.get(sessionId);
+    if (!session) return null;
+
+    const updated: TraineeSessionRecord = {
+        ...session,
+        ...updates,
+    };
+    store.set(sessionId, updated);
+    writeStore(TRAINEES_FILE, store);
+    return updated;
+}
+
 // --- PRODUCT INGESTION METHODS ---
 
 const DEFAULT_PRODUCTS: IngestedProductItem[] = [
@@ -488,15 +505,181 @@ const DEFAULT_PRODUCTS: IngestedProductItem[] = [
         ],
         addedAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000).toISOString(),
     },
+    {
+        id: 'prod_panoxyl_1',
+        brand: 'PanOxyl',
+        productName: 'Acne Foaming Wash 10% Benzoyl Peroxide',
+        bottleSize: '156g',
+        usageCadence: 'Both',
+        notes: 'Antimicrobial cleanser targeting Cutibacterium acnes',
+        activeIngredients: [
+            { name: 'Benzoyl Peroxide', percentage: '10%', function: 'Antimicrobial & follicular oxygenator', targetConcern: 'Inflammatory Acne' },
+        ],
+        addedAt: new Date().toISOString(),
+    },
+    {
+        id: 'prod_panoxyl_2',
+        brand: 'PanOxyl',
+        productName: 'Acne Creamy Wash 4% Benzoyl Peroxide',
+        bottleSize: '170g',
+        usageCadence: 'Both',
+        notes: 'Gentle barrier-friendly acne cleanser',
+        activeIngredients: [
+            { name: 'Benzoyl Peroxide', percentage: '4%', function: 'Follicular clearing and antimicrobial', targetConcern: 'Acne & Congestion' },
+        ],
+        addedAt: new Date().toISOString(),
+    },
+    {
+        id: 'prod_acwell_1',
+        brand: 'Acwell',
+        productName: 'Licorice pH Balancing Cleansing Toner',
+        bottleSize: '150ml',
+        usageCadence: 'Both',
+        notes: 'Licorice root brightening and post-cleanse pH reset',
+        activeIngredients: [
+            { name: 'Licorice Root Water (Glycyrrhiza Glabra)', percentage: '10%', function: 'Glabridin inhibits tyrosinase activity', targetConcern: 'Hyperpigmentation & Dullness' },
+        ],
+        addedAt: new Date().toISOString(),
+    },
+    {
+        id: 'prod_nineless_1',
+        brand: 'Nineless',
+        productName: 'BAZELAIC 10% Azelaic Acid Serum',
+        bottleSize: '30ml',
+        usageCadence: 'Both',
+        notes: 'Soothes redness, targets post-inflammatory pigment',
+        activeIngredients: [
+            { name: 'Azelaic Acid', percentage: '10%', function: 'Anti-inflammatory and tyrosinase inhibitor', targetConcern: 'Redness & Hyperpigmentation' },
+            { name: 'Niacinamide', percentage: '2%', function: 'Barrier support & sebum control', targetConcern: 'Pore texture' },
+        ],
+        addedAt: new Date().toISOString(),
+    },
+    {
+        id: 'prod_cerave_foaming',
+        brand: 'CeraVe',
+        productName: 'Foaming Facial Cleanser',
+        bottleSize: '236ml',
+        usageCadence: 'Both',
+        notes: 'Daily sebum-balancing cleanser with ceramides',
+        activeIngredients: [
+            { name: 'Ceramides 1, 3, 6-II', percentage: '1%', function: 'Barrier maintenance', targetConcern: 'Excess Oil' },
+            { name: 'Niacinamide', percentage: '1%', function: 'Soothes reactive skin', targetConcern: 'Barrier support' },
+        ],
+        addedAt: new Date().toISOString(),
+    },
+    {
+        id: 'prod_cerave_sa',
+        brand: 'CeraVe',
+        productName: 'SA Smoothing Cleanser',
+        bottleSize: '236ml',
+        usageCadence: 'Both',
+        notes: 'Salicylic acid micro-exfoliating cleanser',
+        activeIngredients: [
+            { name: 'Salicylic Acid (BHA)', percentage: '0.5%', function: 'Lipophilic pore descaling', targetConcern: 'Blackheads & Rough Texture' },
+        ],
+        addedAt: new Date().toISOString(),
+    },
+    {
+        id: 'prod_lrp_duo',
+        brand: 'La Roche-Posay',
+        productName: 'Effaclar Duo+M Anti-Blemish Treatment',
+        bottleSize: '40ml',
+        usageCadence: 'Both',
+        notes: 'Triple-action acne corrective treatment',
+        activeIngredients: [
+            { name: 'Niacinamide + Phylobioma', percentage: '3%', function: 'Microbiome balancing & mark fading', targetConcern: 'Blemishes & Red Marks' },
+            { name: 'Salicylic Acid', percentage: '0.5%', function: 'Exfoliation', targetConcern: 'Clogged Pores' },
+        ],
+        addedAt: new Date().toISOString(),
+    },
+    {
+        id: 'prod_lrp_cicaplast',
+        brand: 'La Roche-Posay',
+        productName: 'Cicaplast Baume B5+ Soothing Balm',
+        bottleSize: '40ml',
+        usageCadence: 'PM',
+        notes: 'Multi-purpose recovery balm for impaired barrier',
+        activeIngredients: [
+            { name: 'Madecassoside (Centella Asiatica)', percentage: '1%', function: 'Fibroblast stimulation and soothing', targetConcern: 'Compromised Barrier' },
+            { name: 'Panthenol (Pro-Vitamin B5)', percentage: '5%', function: 'Epidermal repair & hydration', targetConcern: 'Dryness & Stinging' },
+        ],
+        addedAt: new Date().toISOString(),
+    },
+    {
+        id: 'prod_paulas_bha',
+        brand: 'Paula’s Choice',
+        productName: 'Skin Perfecting 2% BHA Liquid Exfoliant',
+        bottleSize: '118ml',
+        usageCadence: 'PM',
+        notes: 'Gold standard salicylic acid exfoliant',
+        activeIngredients: [
+            { name: 'Salicylic Acid', percentage: '2%', function: 'Dissolves follicular sebum plugs', targetConcern: 'Congestion & Blackheads' },
+        ],
+        addedAt: new Date().toISOString(),
+    },
+    {
+        id: 'prod_cosrx_snail',
+        brand: 'COSRX',
+        productName: 'Advanced Snail 96 Mucin Power Essence',
+        bottleSize: '100ml',
+        usageCadence: 'Both',
+        notes: 'Lightweight soothing humectant',
+        activeIngredients: [
+            { name: 'Snail Secretion Filtrate', percentage: '96%', function: 'Intense hydration and barrier elasticity', targetConcern: 'Dehydration & Flakiness' },
+        ],
+        addedAt: new Date().toISOString(),
+    },
+    {
+        id: 'prod_boj_sun',
+        brand: 'Beauty of Joseon',
+        productName: 'Relief Sun: Rice + Probiotics SPF50+ PA++++',
+        bottleSize: '50ml',
+        usageCadence: 'AM',
+        notes: 'Broad-spectrum organic UV protector',
+        activeIngredients: [
+            { name: 'Chemical UV Filters (Uvinul A Plus, Tinosorb M)', percentage: 'Broad', function: 'Prevents UV-induced melanogenesis', targetConcern: 'Sun Protection & Dark Spots' },
+            { name: 'Rice Extract + Grain Fermented Probiotics', percentage: '30%', function: 'Nourishing antioxidant support', targetConcern: 'Barrier Defense' },
+        ],
+        addedAt: new Date().toISOString(),
+    },
+    {
+        id: 'prod_anua_toner',
+        brand: 'Anua',
+        productName: 'Heartleaf 77% Soothing Toner',
+        bottleSize: '250ml',
+        usageCadence: 'Both',
+        notes: 'High concentration Houttuynia Cordata extract',
+        activeIngredients: [
+            { name: 'Houttuynia Cordata Extract', percentage: '77%', function: 'Reduces inflammation and erythema', targetConcern: 'Redness & Irritation' },
+        ],
+        addedAt: new Date().toISOString(),
+    },
+    {
+        id: 'prod_differin_adapalene',
+        brand: 'Differin',
+        productName: 'Adapalene Gel 0.1% Acne Treatment',
+        bottleSize: '15g',
+        usageCadence: 'PM',
+        notes: 'Third-generation topical retinoid for cellular turnover',
+        activeIngredients: [
+            { name: 'Adapalene', percentage: '0.1%', function: 'Normalizes follicular keratinization', targetConcern: 'Comedones & Papules' },
+        ],
+        addedAt: new Date().toISOString(),
+    },
 ];
 
 function seedDefaultProductsIfEmpty() {
     const store = readStore<IngestedProductItem>(PRODUCTS_FILE);
-    if (store.size > 0) return;
+    let updated = false;
     for (const p of DEFAULT_PRODUCTS) {
-        store.set(p.id, p);
+        if (!store.has(p.id)) {
+            store.set(p.id, p);
+            updated = true;
+        }
     }
-    writeStore(PRODUCTS_FILE, store);
+    if (updated) {
+        writeStore(PRODUCTS_FILE, store);
+    }
 }
 
 seedDefaultProductsIfEmpty();

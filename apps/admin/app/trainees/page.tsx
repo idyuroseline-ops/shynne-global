@@ -510,8 +510,8 @@ export default function ParticipantsManagementPage() {
                             </div>
 
                             <div className="text-[10px] text-[#8A7F77] leading-tight pt-1 border-t border-[#E8E2D9]">
-                                Created by Dr. Rose <br />
-                                02 Nov 2026 · 09:45 · Local invitation audit
+                                Clinical Study Coordinator <br />
+                                Authorized study invitation audit
                             </div>
 
                             <button

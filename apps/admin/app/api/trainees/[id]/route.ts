@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { endTraineeSession, acceptTraineeConsent, getTraineeSessionByToken } from '@shynne/database';
+import { endTraineeSession, acceptTraineeConsent, getTraineeSessionByToken, updateTraineeSession } from '@shynne/database';
 
 export async function PATCH(
     request: Request,
@@ -8,7 +8,7 @@ export async function PATCH(
     try {
         const { id } = await params;
         const body = await request.json();
-        const { action, token } = body;
+        const { action, token, routine, updates } = body;
 
         if (action === 'end_session') {
             const ended = await endTraineeSession(id);
@@ -24,6 +24,30 @@ export async function PATCH(
                 return NextResponse.json({ error: 'Invalid session token' }, { status: 404 });
             }
             return NextResponse.json({ success: true, data: accepted });
+        }
+
+        if (action === 'update_routine') {
+            const updated = await updateTraineeSession(id, {
+                savedRoutine: routine || [],
+            });
+            if (!updated) {
+                return NextResponse.json({ error: 'Session not found' }, { status: 404 });
+            }
+            return NextResponse.json({ success: true, data: updated });
+        }
+
+        if (action === 'increment_count') {
+            const session = await getTraineeSessionByToken(token || '');
+            const count = (session?.annotationsCount || 0) + 1;
+            const updated = await updateTraineeSession(id, {
+                annotationsCount: count,
+            });
+            return NextResponse.json({ success: true, data: updated });
+        }
+
+        if (action === 'update_session' && updates) {
+            const updated = await updateTraineeSession(id, updates);
+            return NextResponse.json({ success: true, data: updated });
         }
 
         return NextResponse.json({ error: 'Unknown action' }, { status: 400 });
