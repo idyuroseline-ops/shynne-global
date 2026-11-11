@@ -16,43 +16,26 @@
 \\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node
 ⚠ Attempted to load @next/swc-win32-x64-msvc, but an error occurred: \\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node is not a valid Win32 application.
 \\?\C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\node_modules\@next\swc-win32-x64-msvc\next-swc.win32-x64-msvc.node
-✓ Compiled successfully in 17.4s
+✓ Compiled successfully in 11.9s
   Running TypeScript ...
-  Collecting page data using 3 workers ...
-  Generating static pages using 3 workers (0/20) ...
-  Generating static pages using 3 workers (5/20) 
-  Generating static pages using 3 workers (10/20) 
-  Generating static pages using 3 workers (15/20) 
-✓ Generating static pages using 3 workers (20/20) in 1448.2ms
-  Finalizing page optimization ...
-  Collecting build traces ...
+Failed to compile.
 
-Route (app)
-┌ ƒ /
-├ ○ /_not-found
-├ ƒ /api/auth/login
-├ ƒ /api/auth/logout
-├ ƒ /api/dataset-export
-├ ƒ /api/products
-├ ƒ /api/products/extract
-├ ƒ /api/reviewers
-├ ƒ /api/scans
-├ ƒ /api/scans/[id]
-├ ƒ /api/trainees
-├ ƒ /api/trainees/[id]
-├ ƒ /api/trainers
-├ ○ /icon.png
-├ ○ /login
-├ ○ /products
-├ ○ /review
-├ ○ /reviewers
-├ ○ /train/session
-├ ○ /trainees
-└ ○ /training-studio
+./app/api/scans/route.ts:95:13
+Type error: Type '"mildly_impaired" | "healthy"' is not assignable to type 'BarrierHealthStatus'.
+  Type '"healthy"' is not assignable to type 'BarrierHealthStatus'.
 
-
-ƒ Proxy (Middleware)
-
-○  (Static)   prerendered as static content
-ƒ  (Dynamic)  server-rendered on demand
-
+[0m [90m 93 |[39m                 }[33m,[39m
+ [90m 94 |[39m             ][33m,[39m
+[31m[1m>[22m[39m[90m 95 |[39m             barrier_health_status[33m:[39m calculatedBarrier[33m,[39m
+ [90m    |[39m             [31m[1m^[22m[39m
+ [90m 96 |[39m             active_lesion_count[33m:[39m calculatedLesions[33m,[39m
+ [90m 97 |[39m             recommended_ingredients[33m:[39m [33mArray[39m[33m.[39m[36mfrom[39m([36mnew[39m [33mSet[39m(calculatedIngredients))[33m.[39mslice([35m0[39m[33m,[39m [35m4[39m)[33m,[39m
+ [90m 98 |[39m             climate_context[33m:[39m {[0m
+Next.js build worker exited with code: 1 and signal: null
+npm error Lifecycle script `build` failed with error:
+npm error code 1
+npm error path C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\apps\admin
+npm error workspace @shynne/admin@0.1.0
+npm error location C:\Users\idyur\OneDrive\Documents\Desktop\Projects\SHYNEY\apps\admin
+npm error command failed
+npm error command C:\WINDOWS\system32\cmd.exe /d /s /c next build --webpack

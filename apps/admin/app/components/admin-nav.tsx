@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { ShynneLogo } from './shynne-logo';
 import {
     LayoutGrid,
     Sparkles,
@@ -63,14 +63,11 @@ export function AdminSidebarAndHeader({ children }: { children: React.ReactNode 
                     {/* Brand Logo */}
                     <div>
                         <Link href="/" className="inline-block no-underline group focus:outline-none py-1">
-                            <Image
-                                src="/images/shynne-logo.png"
-                                alt="SHYNNE"
+                            <ShynneLogo
                                 width={128}
                                 height={47}
                                 className="h-8 w-auto object-contain transition-opacity duration-200 group-hover:opacity-90"
                                 priority
-                                unoptimized
                             />
                         </Link>
                     </div>
@@ -139,13 +136,10 @@ export function AdminSidebarAndHeader({ children }: { children: React.ReactNode 
             {/* Mobile Header Toggle */}
             <div className="md:hidden bg-[#F8F4EE] border-b border-[#EBE3D8] p-4 flex items-center justify-between sticky top-0 z-40">
                 <Link href="/" className="inline-block no-underline py-0.5">
-                    <Image
-                        src="/images/shynne-logo.png"
-                        alt="SHYNNE"
+                    <ShynneLogo
                         width={105}
                         height={38}
                         className="h-6 w-auto object-contain"
-                        unoptimized
                     />
                 </Link>
                 <div className="flex items-center gap-2">

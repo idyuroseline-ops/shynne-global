@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, Suspense } from 'react';
-import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import {
     ShieldCheck,
@@ -17,6 +16,7 @@ import {
     Filter,
 } from 'lucide-react';
 import { ScanRecord, ReviewerRecord } from '@shynne/types';
+import { ShynneLogo } from '../components/shynne-logo';
 
 function ReviewerPortalContent() {
     const searchParams = useSearchParams();
@@ -29,6 +29,7 @@ function ReviewerPortalContent() {
 
     // Selected scan for in-depth review
     const [selectedScan, setSelectedScan] = useState<ScanRecord | null>(null);
+    const [selectedAngle, setSelectedAngle] = useState<'front' | 'left' | 'right'>('front');
     const [reviewerNotes, setReviewerNotes] = useState('');
     const [isSubmittingDecision, setIsSubmittingDecision] = useState(false);
     const [decisionFeedback, setDecisionFeedback] = useState<string | null>(null);
@@ -147,14 +148,11 @@ function ReviewerPortalContent() {
             {/* Top Minimal Evaluator Header (No admin navigation) */}
             <header className="bg-white/90 backdrop-blur-md border-b border-[#E5DDD2] px-6 py-4 sticky top-0 z-30 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                    <Image
-                        src="/images/shynne-logo.png"
-                        alt="SHYNNE"
+                    <ShynneLogo
                         width={110}
                         height={40}
                         className="h-7 w-auto object-contain"
                         priority
-                        unoptimized
                     />
                     <span className="h-4 w-px bg-[#E5DDD2]" />
                     <div className="flex items-center gap-2">
@@ -293,19 +291,65 @@ function ReviewerPortalContent() {
 
                             {/* Scan Image & Model Analysis Grid */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                                {/* Left: High-Res Scan Viewport */}
+                                {/* Left: High-Res Scan Viewport with Angle Switcher */}
                                 <div className="flex flex-col gap-2">
-                                    <span className="text-xs font-mono uppercase tracking-wider text-[#7A6F68]">
-                                        Clinical Capture Viewport
-                                    </span>
+                                    <div className="flex items-center justify-between">
+                                        <span className="text-xs font-mono uppercase tracking-wider text-[#7A6F68]">
+                                            Facial Capture Angles
+                                        </span>
+                                        <div className="flex items-center gap-1 bg-[#FAF8F5] p-1 rounded-lg border border-[#E5DDD2]">
+                                            {(['front', 'left', 'right'] as const).map((ang) => {
+                                                const hasAngleImage = ang === 'front'
+                                                    ? Boolean(selectedScan.images?.front || selectedScan.imageUrl)
+                                                    : Boolean(selectedScan.images?.[ang]);
+                                                return (
+                                                    <button
+                                                        key={ang}
+                                                        type="button"
+                                                        onClick={() => setSelectedAngle(ang)}
+                                                        className={`px-2 py-0.5 rounded text-[10px] font-mono capitalize transition-all cursor-pointer ${
+                                                            selectedAngle === ang
+                                                                ? 'bg-[#1C1614] text-white font-bold'
+                                                                : hasAngleImage
+                                                                ? 'text-[#5A5049] hover:bg-[#F2ECE4]'
+                                                                : 'text-[#B0A59C] opacity-60'
+                                                        }`}
+                                                    >
+                                                        {ang} {hasAngleImage ? '' : '(N/A)'}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </div>
+
+                                    {/* Viewport Frame */}
                                     <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-stone-100 border border-[#E5DDD2] relative shadow-inner">
-                                        <img
-                                            src={selectedScan.imageUrl || '/images/scan-before-wide.jpg'}
-                                            alt="Clinical scan"
-                                            className="w-full h-full object-cover"
-                                        />
-                                        <div className="absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md text-white text-[10px] font-mono">
-                                            Day {selectedScan.dayNumber} · 1280×960 High Res
+                                        {(() => {
+                                            const displayUrl = selectedAngle === 'front'
+                                                ? (selectedScan.images?.front || selectedScan.imageUrl)
+                                                : (selectedScan.images?.[selectedAngle] || selectedScan.imageUrl);
+
+                                            if (!displayUrl) {
+                                                return (
+                                                    <div className="w-full h-full flex flex-col items-center justify-center text-xs text-[#7A6F68] gap-1.5">
+                                                        <AlertCircle className="w-5 h-5 text-amber-600" />
+                                                        <span>No image recorded for this angle</span>
+                                                    </div>
+                                                );
+                                            }
+
+                                            return (
+                                                <img
+                                                    src={displayUrl}
+                                                    alt={`Clinical scan ${selectedAngle} view`}
+                                                    className="w-full h-full object-cover"
+                                                />
+                                            );
+                                        })()}
+                                        <div className="absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md text-white text-[10px] font-mono flex items-center gap-2">
+                                            <span className="capitalize">{selectedAngle} angle</span>
+                                            <span>·</span>
+                                            <span>Day {selectedScan.dayNumber}</span>
                                         </div>
                                     </div>
                                 </div>

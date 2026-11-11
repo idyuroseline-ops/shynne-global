@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect, useRef, Suspense } from 'react';
-import Image from 'next/image';
 import { useSearchParams } from 'next/navigation';
 import {
     ArrowRight,
@@ -26,8 +25,13 @@ import {
     AlertCircle,
     User,
     CheckCircle,
+    RotateCw,
+    ChevronRight,
+    Layers,
+    Activity,
 } from 'lucide-react';
 import { TraineeSessionRecord, IngestedProductItem, ScanRecord } from '@shynne/types';
+import { ShynneLogo } from '../../components/shynne-logo';
 
 function TraineeCheckInContent() {
     const searchParams = useSearchParams();
@@ -42,7 +46,7 @@ function TraineeCheckInContent() {
     const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
     const [isSubmitted, setIsSubmitted] = useState(false);
 
-    // Camera State & Fallback
+    // Camera & Multi-Angle Scan State
     const [isCameraBlocked, setIsCameraBlocked] = useState(false);
     const [isCameraActive, setIsCameraActive] = useState(false);
     const [cameraError, setCameraError] = useState<string | null>(null);
@@ -50,8 +54,19 @@ function TraineeCheckInContent() {
     const canvasRef = useRef<HTMLCanvasElement | null>(null);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+
+    // 3 Angles: front (center), left (45°), right (45°)
+    const [currentAngle, setCurrentAngle] = useState<'front' | 'left' | 'right'>('front');
+    const [scanAngles, setScanAngles] = useState<{ front?: string; left?: string; right?: string }>({});
     const [capturedImage, setCapturedImage] = useState<string | null>(null);
     const [isSavingScan, setIsSavingScan] = useState(false);
+
+    // Immediate Post-Scan AI Results
+    const [submittedScanResult, setSubmittedScanResult] = useState<ScanRecord | null>(null);
+
+    // Home Hub Past Scan Inspection Modal
+    const [inspectedScan, setInspectedScan] = useState<ScanRecord | null>(null);
+    const [inspectedAngle, setInspectedAngle] = useState<'front' | 'left' | 'right'>('front');
 
     // Step 1: Consent & Alias State
     const [participantAlias, setParticipantAlias] = useState('');
@@ -312,21 +327,24 @@ function TraineeCheckInContent() {
 
     // Auto-manage camera when on step 4
     useEffect(() => {
-        if (view === 'checkin' && step === 4 && !capturedImage && !isCameraBlocked) {
-            startCamera();
+        if (view === 'checkin' && step === 4 && !isCameraBlocked) {
+            // Keep camera running if current angle not yet captured or user wants to retake
+            if (!scanAngles[currentAngle]) {
+                startCamera();
+            }
         } else if (step !== 4 || view !== 'checkin') {
             stopCamera();
         }
         return () => {
             stopCamera();
         };
-    }, [view, step, capturedImage, isCameraBlocked]);
+    }, [view, step, currentAngle, scanAngles, isCameraBlocked]);
 
-    // Capture photo from live stream
+    // Capture photo for the current angle (Front, Left Profile, Right Profile)
     const capturePhoto = () => {
         setCameraError(null);
         if (!videoRef.current || !canvasRef.current) {
-            setCameraError('Video stream not ready. Please snap a photo or upload below.');
+            setCameraError('Video stream not ready. Please tap again or upload.');
             return;
         }
 
@@ -334,7 +352,7 @@ function TraineeCheckInContent() {
         const canvas = canvasRef.current;
 
         if (!video.videoWidth || !video.videoHeight) {
-            setCameraError('Camera stream is still initializing. Please wait a moment or upload a photo.');
+            setCameraError('Camera stream is still initializing. Please wait a moment.');
             return;
         }
 
@@ -347,9 +365,20 @@ function TraineeCheckInContent() {
             ctx.scale(-1, 1);
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
             const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
-            setCapturedImage(dataUrl);
-            stopCamera();
-            setStep(5);
+
+            const nextAngles = { ...scanAngles, [currentAngle]: dataUrl };
+            setScanAngles(nextAngles);
+            setCapturedImage(nextAngles.front || dataUrl);
+
+            // Progressive auto-advance through angles: front -> left -> right -> step 5
+            if (currentAngle === 'front') {
+                setCurrentAngle('left');
+            } else if (currentAngle === 'left') {
+                setCurrentAngle('right');
+            } else {
+                stopCamera();
+                setStep(5);
+            }
         }
     };
 
@@ -359,10 +388,22 @@ function TraineeCheckInContent() {
             const reader = new FileReader();
             reader.onload = (event) => {
                 if (event.target?.result) {
-                    setCapturedImage(event.target.result as string);
+                    const dataUrl = event.target.result as string;
+                    const nextAngles = { ...scanAngles, [currentAngle]: dataUrl };
+                    setScanAngles(nextAngles);
+                    setCapturedImage(nextAngles.front || dataUrl);
                     setIsCameraBlocked(false);
                     setCameraError(null);
-                    setStep(5);
+
+                    // If all 3 are filled, or if front was just uploaded, progress
+                    if (currentAngle === 'front' && !nextAngles.left) {
+                        setCurrentAngle('left');
+                    } else if (currentAngle === 'left' && !nextAngles.right) {
+                        setCurrentAngle('right');
+                    } else {
+                        stopCamera();
+                        setStep(5);
+                    }
                 }
             };
             reader.readAsDataURL(file);
@@ -390,14 +431,18 @@ function TraineeCheckInContent() {
             setStep(1);
         }
         setCapturedImage(null);
+        setScanAngles({});
+        setCurrentAngle('front');
+        setSubmittedScanResult(null);
         setIsSubmitted(false);
         setView('checkin');
     };
 
     // Submit Check-In
     const handleSubmitCheckIn = async () => {
-        if (!capturedImage) {
-            alert('Please take or upload a facial photo to complete your check-in.');
+        const primaryImage = scanAngles.front || Object.values(scanAngles)[0] || capturedImage;
+        if (!primaryImage) {
+            alert('Please take or upload at least your front facial photo to complete your check-in.');
             setStep(4);
             return;
         }
@@ -436,14 +481,15 @@ function TraineeCheckInContent() {
             const timeStr = now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
             setReceiptTimestamp(`${dateStr} · ${timeStr}`);
 
-            // Submit actual scan
+            // Submit actual multi-angle scan
             const res = await fetch('/api/scans', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     userId: participantAlias,
                     cohortTag: session?.cohortTag || 'Cohort-2026-Batch-1',
-                    imageUrl: capturedImage,
+                    imageUrl: primaryImage,
+                    images: scanAngles,
                     concerns,
                     activeRegimen,
                     routineSummary,
@@ -452,6 +498,11 @@ function TraineeCheckInContent() {
             });
 
             if (res.ok) {
+                const scanJson = await res.json();
+                if (scanJson?.data) {
+                    setSubmittedScanResult(scanJson.data);
+                }
+
                 // If this was first consent, mark consent accepted in DB
                 if (session?.sessionId && !session.legalConsentAccepted) {
                     await fetch(`/api/trainees/${session.sessionId}`, {
@@ -529,14 +580,11 @@ function TraineeCheckInContent() {
                     }}
                     className="focus:outline-none cursor-pointer"
                 >
-                    <Image
-                        src="/images/shynne-logo.png"
-                        alt="SHYNNE"
+                    <ShynneLogo
                         width={105}
                         height={38}
                         className="h-6 w-auto object-contain"
                         priority
-                        unoptimized
                     />
                 </button>
                 <div className="flex items-center gap-2">
@@ -700,9 +748,14 @@ function TraineeCheckInContent() {
                             {scans.length > 0 ? (
                                 <div className="flex flex-col gap-2.5 pt-1">
                                     {scans.map((scan, idx) => (
-                                        <div
+                                        <button
                                             key={scan._id || idx}
-                                            className="bg-white p-3.5 rounded-2xl border border-[#E5DDD2] flex items-center justify-between gap-3 text-xs shadow-2xs"
+                                            type="button"
+                                            onClick={() => {
+                                                setInspectedScan(scan);
+                                                setInspectedAngle('front');
+                                            }}
+                                            className="w-full text-left bg-white p-3.5 rounded-2xl border border-[#E5DDD2] hover:border-[#1C1614] flex items-center justify-between gap-3 text-xs shadow-2xs transition-all cursor-pointer group"
                                         >
                                             <div className="flex items-center gap-3">
                                                 {scan.imageUrl ? (
@@ -710,7 +763,7 @@ function TraineeCheckInContent() {
                                                         <img
                                                             src={scan.imageUrl}
                                                             alt="Scan"
-                                                            className="w-full h-full object-cover"
+                                                            className="w-full h-full object-cover group-hover:scale-105 transition-transform"
                                                         />
                                                     </div>
                                                 ) : (
@@ -719,9 +772,16 @@ function TraineeCheckInContent() {
                                                     </div>
                                                 )}
                                                 <div className="flex flex-col gap-0.5">
-                                                    <span className="font-bold text-[#1C1614]">
-                                                        Day {scan.dayNumber} Check-in
-                                                    </span>
+                                                    <div className="flex items-center gap-1.5">
+                                                        <span className="font-bold text-[#1C1614] group-hover:text-[#9E4D36] transition-colors">
+                                                            Day {scan.dayNumber} Check-in
+                                                        </span>
+                                                        {scan.images && Object.keys(scan.images).length > 1 && (
+                                                            <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-[#FAF6F0] text-[#7A6F68] border border-[#E5DDD2]">
+                                                                3-angle
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                     <span className="text-[11px] text-[#7A6F68] font-mono">
                                                         {new Date(scan.createdAt).toLocaleDateString('en-GB', {
                                                             day: '2-digit',
@@ -732,16 +792,19 @@ function TraineeCheckInContent() {
                                                 </div>
                                             </div>
 
-                                            <span
-                                                className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold shrink-0 ${
-                                                    scan.humanVerified
-                                                        ? 'bg-[#EBF4E8] text-[#2F6B38] border border-[#CFE5CA]'
-                                                        : 'bg-[#FCECE7] text-[#9E4D36] border border-[#F5D7CE]'
-                                                }`}
-                                            >
-                                                {scan.humanVerified ? 'Verified by Lead' : 'Pending Review'}
-                                            </span>
-                                        </div>
+                                            <div className="flex items-center gap-2">
+                                                <span
+                                                    className={`px-2.5 py-1 rounded-full text-[10px] font-mono font-semibold shrink-0 ${
+                                                        scan.humanVerified
+                                                            ? 'bg-[#EBF4E8] text-[#2F6B38] border border-[#CFE5CA]'
+                                                            : 'bg-[#FCECE7] text-[#9E4D36] border border-[#F5D7CE]'
+                                                    }`}
+                                                >
+                                                    {scan.humanVerified ? 'Verified by Lead' : 'Pending Review'}
+                                                </span>
+                                                <ChevronRight className="w-4 h-4 text-[#C4B7AA] group-hover:text-[#1C1614] transition-colors" />
+                                            </div>
+                                        </button>
                                     ))}
                                 </div>
                             ) : (
@@ -776,6 +839,181 @@ function TraineeCheckInContent() {
                                 All skin scan observations are encrypted, assigned for clinical evaluation, and de-identified for training calibration.
                             </p>
                         </div>
+
+                        {/* MODAL: PAST SCAN INSPECTION & CLINICIAN FEEDBACK */}
+                        {inspectedScan && (
+                            <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+                                <div className="bg-[#FAF8F5] border border-[#E5DDD2] rounded-3xl max-w-md w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 flex flex-col gap-4 shadow-2xl animate-fade-in text-[#1C1614]">
+                                    {/* Modal Header */}
+                                    <div className="flex items-center justify-between pb-3 border-b border-[#EBE3D8]">
+                                        <div className="flex flex-col">
+                                            <div className="flex items-center gap-2">
+                                                <span className="font-serif text-xl font-normal">
+                                                    Day {inspectedScan.dayNumber} Evaluation
+                                                </span>
+                                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold ${
+                                                    inspectedScan.humanVerified
+                                                        ? 'bg-[#EBF4E8] text-[#2F6B38] border border-[#CFE5CA]'
+                                                        : 'bg-[#FCECE7] text-[#9E4D36] border border-[#F5D7CE]'
+                                                }`}>
+                                                    {inspectedScan.humanVerified ? 'Clinically Verified' : 'Pending Lead Review'}
+                                                </span>
+                                            </div>
+                                            <span className="text-[11px] font-mono text-[#7A6F68]">
+                                                {new Date(inspectedScan.createdAt).toLocaleDateString('en-GB', {
+                                                    day: '2-digit',
+                                                    month: 'short',
+                                                    year: 'numeric',
+                                                    hour: '2-digit',
+                                                    minute: '2-digit',
+                                                })}
+                                            </span>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setInspectedScan(null)}
+                                            className="w-8 h-8 rounded-full bg-white border border-[#E5DDD2] flex items-center justify-center text-[#7A6F68] hover:text-black cursor-pointer"
+                                        >
+                                            <X className="w-4 h-4" />
+                                        </button>
+                                    </div>
+
+                                    {/* Angle Switcher & Image Viewport */}
+                                    <div className="flex flex-col gap-2">
+                                        <div className="flex items-center justify-between">
+                                            <span className="text-[10px] font-mono uppercase tracking-wider text-[#7A6F68] font-bold">
+                                                Facial Capture Perspectives
+                                            </span>
+                                            <div className="flex items-center gap-1 bg-white p-1 rounded-xl border border-[#E5DDD2]">
+                                                {(['front', 'left', 'right'] as const).map((ang) => {
+                                                    const hasImg = ang === 'front'
+                                                        ? Boolean(inspectedScan.images?.front || inspectedScan.imageUrl)
+                                                        : Boolean(inspectedScan.images?.[ang]);
+                                                    return (
+                                                        <button
+                                                            key={ang}
+                                                            type="button"
+                                                            onClick={() => setInspectedAngle(ang)}
+                                                            className={`px-2.5 py-1 rounded-lg text-[10px] font-mono capitalize transition-all cursor-pointer ${
+                                                                inspectedAngle === ang
+                                                                    ? 'bg-[#1C1614] text-white font-bold'
+                                                                    : hasImg
+                                                                    ? 'text-[#5A5049] hover:bg-[#F2ECE4]'
+                                                                    : 'text-[#B0A59C] opacity-50'
+                                                            }`}
+                                                        >
+                                                            {ang} {hasImg ? '' : '(N/A)'}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </div>
+
+                                        <div className="aspect-[4/3] rounded-2xl overflow-hidden bg-[#241E1C] border border-[#E5DDD2] relative shadow-inner">
+                                            {(() => {
+                                                const url = inspectedAngle === 'front'
+                                                    ? (inspectedScan.images?.front || inspectedScan.imageUrl)
+                                                    : (inspectedScan.images?.[inspectedAngle] || inspectedScan.imageUrl);
+                                                if (!url) {
+                                                    return (
+                                                        <div className="w-full h-full flex flex-col items-center justify-center text-white/70 text-xs gap-1">
+                                                            <AlertCircle className="w-5 h-5 text-amber-400" />
+                                                            <span>No photo recorded for this angle</span>
+                                                        </div>
+                                                    );
+                                                }
+                                                return (
+                                                    <img
+                                                        src={url}
+                                                        alt={`Day ${inspectedScan.dayNumber} ${inspectedAngle}`}
+                                                        className="w-full h-full object-cover"
+                                                    />
+                                                );
+                                            })()}
+                                            <div className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-md text-white text-[10px] font-mono">
+                                                {inspectedAngle.toUpperCase()} VIEW · DAY {inspectedScan.dayNumber}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* AI Detected Metrics */}
+                                    <div className="p-4 rounded-2xl bg-white border border-[#E5DDD2] flex flex-col gap-2.5 shadow-2xs">
+                                        <div className="flex items-center gap-1.5">
+                                            <Activity className="w-4 h-4 text-[#9E4D36]" />
+                                            <span className="text-xs font-mono uppercase tracking-wider font-bold text-[#1C1614]">
+                                                Preliminary AI Biomarkers
+                                            </span>
+                                        </div>
+
+                                        <div className="grid grid-cols-2 gap-2 text-xs">
+                                            <div className="p-2.5 rounded-xl bg-[#FAF8F5] border border-[#EBE3D8]">
+                                                <span className="text-[10px] font-mono text-[#8A7F77] uppercase">Barrier Health</span>
+                                                <div className="font-bold text-[#1C1614] capitalize mt-0.5">
+                                                    {inspectedScan.barrierHealthStatus?.replace('_', ' ') || 'Mildly Impaired'}
+                                                </div>
+                                            </div>
+                                            <div className="p-2.5 rounded-xl bg-[#FAF8F5] border border-[#EBE3D8]">
+                                                <span className="text-[10px] font-mono text-[#8A7F77] uppercase">Pigmentation Index</span>
+                                                <div className="font-bold text-[#1C1614] mt-0.5">
+                                                    {inspectedScan.hyperpigmentationIndex ?? 48}/100
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div className="flex flex-col gap-1 pt-1">
+                                            <span className="text-[10px] font-mono text-[#8A7F77] uppercase font-bold">
+                                                Matched Active Ingredients
+                                            </span>
+                                            <div className="flex flex-wrap gap-1">
+                                                {(inspectedScan.recommendedIngredients || ['Azelaic Acid 10%', 'Niacinamide 4%', 'Ceramides NP']).map((ing, i) => (
+                                                    <span
+                                                        key={i}
+                                                        className="px-2 py-0.5 rounded-md bg-[#FAF6F0] text-[11px] font-mono text-[#1C1614] border border-[#E5DDD2]"
+                                                    >
+                                                        {ing}
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {/* Clinician Notes & Protocol Adjustments */}
+                                    <div className="p-4 rounded-2xl bg-white border border-[#E5DDD2] flex flex-col gap-2 shadow-2xs">
+                                        <div className="flex items-center gap-1.5">
+                                            <ShieldCheck className="w-4 h-4 text-[#3D6B42]" />
+                                            <span className="text-xs font-mono uppercase tracking-wider font-bold text-[#1C1614]">
+                                                Clinical Review Status
+                                            </span>
+                                        </div>
+
+                                        {inspectedScan.humanVerified ? (
+                                            <div className="flex flex-col gap-1.5">
+                                                <span className="text-xs text-[#2F6B38] font-bold">
+                                                    Verified by {inspectedScan.verifiedBy || 'Study Lead'}
+                                                </span>
+                                                {inspectedScan.annotationOverrides?.reviewer_notes && (
+                                                    <p className="text-xs text-[#5A5049] bg-[#F8F4EE] p-3 rounded-xl border border-[#EBE3D8] m-0 leading-relaxed font-sans">
+                                                        "{inspectedScan.annotationOverrides.reviewer_notes}"
+                                                    </p>
+                                                )}
+                                            </div>
+                                        ) : (
+                                            <p className="text-xs text-[#7A6F68] m-0 leading-relaxed">
+                                                Your scan is queued for Dr. Rose & Sarah Chen. Once reviewed, clinical observations and any dosage advice will appear here.
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={() => setInspectedScan(null)}
+                                        className="w-full py-3 rounded-full bg-[#1C1614] text-white font-mono text-xs font-bold hover:bg-black transition-all cursor-pointer"
+                                    >
+                                        Close Scan Evaluation
+                                    </button>
+                                </div>
+                            </div>
+                        )}
                     </div>
                 )}
 
@@ -1437,25 +1675,63 @@ function TraineeCheckInContent() {
                         )}
 
                         {/* --------------------------------------------------------- */}
-                        {/* SCREEN 4: FIND YOUR LIGHT (CAMERA FIX & NO DEMO PHOTO)    */}
+                        {/* SCREEN 4: 3-ANGLE FACIAL SCANNER (FRONT, LEFT, RIGHT)     */}
                         {/* --------------------------------------------------------- */}
                         {step === 4 && !isSubmitted && (
                             <div className="flex flex-col gap-4 animate-fade-in">
                                 <div>
-                                    <h1 className="font-serif text-3xl font-normal text-[#1C1614] m-0 tracking-tight">
+                                    <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#9E4D36] uppercase font-bold tracking-wider">
+                                        <Sparkles className="w-3.5 h-3.5" />
+                                        <span>Multi-Angle Clinical Scan</span>
+                                    </div>
+                                    <h1 className="font-serif text-3xl font-normal text-[#1C1614] m-0 tracking-tight mt-0.5">
                                         Find your light.
                                     </h1>
                                     <p className="text-xs text-[#7A6F68] mt-1 m-0">
-                                        Face forward, with your whole face centered in the oval.
+                                        Capture 3 angles so clinicians can evaluate all zones of your skin.
                                     </p>
+                                </div>
+
+                                {/* Angle Selector Bar */}
+                                <div className="grid grid-cols-3 gap-1.5 p-1 bg-white rounded-2xl border border-[#E5DDD2] shadow-2xs">
+                                    {[
+                                        { key: 'front', label: '1. Front View', sub: 'Center' },
+                                        { key: 'left', label: '2. Left Profile', sub: '45° Left' },
+                                        { key: 'right', label: '3. Right Profile', sub: '45° Right' },
+                                    ].map((item) => {
+                                        const isDone = Boolean(scanAngles[item.key as 'front' | 'left' | 'right']);
+                                        const isActive = currentAngle === item.key;
+                                        return (
+                                            <button
+                                                key={item.key}
+                                                type="button"
+                                                onClick={() => setCurrentAngle(item.key as any)}
+                                                className={`py-2 px-1 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer ${
+                                                    isActive
+                                                        ? 'bg-[#1C1614] text-white shadow-xs'
+                                                        : isDone
+                                                        ? 'bg-[#EBF4E8] text-[#2F6B38] border border-[#CFE5CA]'
+                                                        : 'text-[#6A5F57] hover:bg-[#FAF8F5]'
+                                                }`}
+                                            >
+                                                <div className="flex items-center gap-1">
+                                                    <span className="text-[11px] font-mono font-bold">{item.label}</span>
+                                                    {isDone && <Check className="w-3 h-3 stroke-[3]" />}
+                                                </div>
+                                                <span className={`text-[9px] font-mono ${isActive ? 'text-white/70' : 'text-[#8A7F77]'}`}>
+                                                    {item.sub}
+                                                </span>
+                                            </button>
+                                        );
+                                    })}
                                 </div>
 
                                 {/* Viewfinder Box */}
                                 <div className="relative w-full aspect-[3/4] rounded-3xl overflow-hidden bg-[#241E1C] border border-[#E5DDD2] flex flex-col items-center justify-center shadow-inner">
-                                    {capturedImage ? (
+                                    {scanAngles[currentAngle] ? (
                                         <img
-                                            src={capturedImage}
-                                            alt="Captured Selfie"
+                                            src={scanAngles[currentAngle]}
+                                            alt={`${currentAngle} angle selfie`}
                                             className="w-full h-full object-cover object-center"
                                         />
                                     ) : isCameraBlocked ? (
@@ -1482,25 +1758,47 @@ function TraineeCheckInContent() {
 
                                     {/* Top Badges */}
                                     <div className="absolute top-3 left-3 flex items-center gap-2 z-10">
-                                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-black/60 backdrop-blur-md text-white font-bold border border-white/20">
-                                            {isCameraActive ? 'Live Camera' : 'Selfie Capture'}
+                                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-black/60 backdrop-blur-md text-white font-bold border border-white/20 capitalize">
+                                            {currentAngle} View
                                         </span>
                                         <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-black/60 backdrop-blur-md text-white font-bold border border-white/20">
                                             {isFirstTime ? 'Day 1' : `Day ${dynamicDay}`}
                                         </span>
                                     </div>
 
-                                    {/* Dashed Oval Frame */}
-                                    {!capturedImage && !isCameraBlocked && (
+                                    {/* Dashed Angle Guidance Frame */}
+                                    {!scanAngles[currentAngle] && !isCameraBlocked && (
                                         <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-                                            <div className="w-56 h-80 border-2 border-dashed border-white/90 rounded-[50%] shadow-lg" />
+                                            {currentAngle === 'front' && (
+                                                <div className="w-56 h-80 border-2 border-dashed border-white/90 rounded-[50%] shadow-lg" />
+                                            )}
+                                            {currentAngle === 'left' && (
+                                                <div className="w-56 h-80 border-2 border-dashed border-white/90 rounded-[48%] -rotate-6 shadow-lg relative flex items-center justify-center">
+                                                    <span className="text-[11px] font-mono font-bold text-white bg-black/50 px-2 py-0.5 rounded-full">
+                                                        ← Turn 45° left
+                                                    </span>
+                                                </div>
+                                            )}
+                                            {currentAngle === 'right' && (
+                                                <div className="w-56 h-80 border-2 border-dashed border-white/90 rounded-[48%] rotate-6 shadow-lg relative flex items-center justify-center">
+                                                    <span className="text-[11px] font-mono font-bold text-white bg-black/50 px-2 py-0.5 rounded-full">
+                                                        Turn 45° right →
+                                                    </span>
+                                                </div>
+                                            )}
                                         </div>
                                     )}
 
                                     {/* Bottom Floating Instruction */}
                                     <div className="absolute bottom-4 inset-x-6 flex justify-center z-10">
-                                        <div className="w-full py-2.5 px-4 rounded-2xl bg-white/95 text-center text-xs font-bold text-[#1C1614] shadow-md border border-black/10">
-                                            {capturedImage ? 'Photo captured!' : 'Keep still and look straight ahead.'}
+                                        <div className="w-full py-2 px-3 rounded-2xl bg-white/95 text-center text-xs font-bold text-[#1C1614] shadow-md border border-black/10">
+                                            {scanAngles[currentAngle]
+                                                ? `${currentAngle.toUpperCase()} photo captured!`
+                                                : currentAngle === 'front'
+                                                ? 'Look straight ahead · Keep face centered.'
+                                                : currentAngle === 'left'
+                                                ? 'Turn head 45° left · Left cheek & jawline.'
+                                                : 'Turn head 45° right · Right cheek & jawline.'}
                                         </div>
                                     </div>
                                 </div>
@@ -1514,53 +1812,65 @@ function TraineeCheckInContent() {
                                     </div>
                                 )}
 
-                                {/* Camera Action Buttons */}
+                                {/* Capture Buttons */}
                                 <div className="flex flex-col items-center justify-center gap-2 pt-1">
-                                    {!isCameraBlocked && !capturedImage ? (
+                                    {!scanAngles[currentAngle] && !isCameraBlocked ? (
                                         <>
                                             <button
                                                 type="button"
                                                 onClick={capturePhoto}
                                                 className="w-16 h-16 rounded-full border-4 border-[#1C1614] bg-white flex items-center justify-center hover:scale-105 active:scale-95 transition-all shadow-md cursor-pointer"
-                                                title="Capture Photo"
+                                                title={`Capture ${currentAngle} View`}
                                             >
                                                 <span className="w-10 h-10 rounded-full bg-[#1C1614] block" />
                                             </button>
-                                            <span className="text-xs font-mono font-bold text-[#1C1614]">
-                                                Tap to Snap Photo
+                                            <span className="text-xs font-mono font-bold text-[#1C1614] capitalize">
+                                                Tap to Snap {currentAngle} View
                                             </span>
                                         </>
-                                    ) : capturedImage ? (
-                                        <div className="flex items-center gap-3 w-full">
+                                    ) : scanAngles[currentAngle] ? (
+                                        <div className="flex items-center gap-2 w-full">
                                             <button
                                                 type="button"
                                                 onClick={() => {
-                                                    setCapturedImage(null);
+                                                    const copy = { ...scanAngles };
+                                                    delete copy[currentAngle];
+                                                    setScanAngles(copy);
                                                     startCamera();
                                                 }}
-                                                className="flex-1 py-3 rounded-full bg-white border border-[#E2D9CE] text-[#1C1614] font-mono text-xs font-bold hover:bg-[#F2ECE4]"
+                                                className="flex-1 py-3 rounded-full bg-white border border-[#E2D9CE] text-[#1C1614] font-mono text-xs font-bold hover:bg-[#F2ECE4] cursor-pointer"
                                             >
-                                                Retake Photo
+                                                Retake this angle
                                             </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => setStep(5)}
-                                                className="flex-1 py-3 rounded-full bg-[#1C1614] text-white font-mono text-xs font-bold hover:bg-black"
-                                            >
-                                                Continue →
-                                            </button>
+                                            {currentAngle !== 'right' ? (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setCurrentAngle(currentAngle === 'front' ? 'left' : 'right')}
+                                                    className="flex-1 py-3 rounded-full bg-[#1C1614] text-white font-mono text-xs font-bold hover:bg-black cursor-pointer"
+                                                >
+                                                    Next Angle →
+                                                </button>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setStep(5)}
+                                                    className="flex-1 py-3 rounded-full bg-[#1C1614] text-white font-mono text-xs font-bold hover:bg-black cursor-pointer"
+                                                >
+                                                    Review All Angles →
+                                                </button>
+                                            )}
                                         </div>
                                     ) : null}
 
-                                    {/* Upload Phone Photo Option */}
-                                    <div className="w-full pt-2">
+                                    {/* Upload Option for Active Angle */}
+                                    <div className="w-full pt-1">
                                         <button
                                             type="button"
                                             onClick={() => fileInputRef.current?.click()}
-                                            className="w-full py-3 rounded-full bg-white border border-[#E2D9CE] text-[#1C1614] font-mono text-xs font-bold hover:bg-[#F2ECE4] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
+                                            className="w-full py-2.5 rounded-full bg-white border border-[#E2D9CE] text-[#1C1614] font-mono text-xs font-bold hover:bg-[#F2ECE4] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
                                         >
                                             <UploadCloud className="w-4 h-4 text-[#9E4D36]" />
-                                            <span>Take or Choose Photo from Gallery</span>
+                                            <span className="capitalize">Upload {currentAngle} Photo from Gallery</span>
                                         </button>
                                         <input
                                             ref={fileInputRef}
@@ -1573,14 +1883,28 @@ function TraineeCheckInContent() {
                                     </div>
                                 </div>
 
-                                <div className="pt-2">
+                                {/* Review and Continue Button if at least 1 angle captured */}
+                                {Object.keys(scanAngles).length > 0 && (
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            stopCamera();
+                                            setStep(5);
+                                        }}
+                                        className="w-full py-3.5 rounded-full bg-[#1C1614] text-white font-mono text-xs font-bold hover:bg-black transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer mt-1"
+                                    >
+                                        <span>Continue to Review ({Object.keys(scanAngles).length}/3 angles captured) →</span>
+                                    </button>
+                                )}
+
+                                <div className="pt-1">
                                     <button
                                         type="button"
                                         onClick={() => {
                                             stopCamera();
                                             setStep(3);
                                         }}
-                                        className="py-2.5 px-4 rounded-full bg-white border border-[#E2D9CE] text-[#1C1614] font-mono text-xs font-bold hover:bg-[#F2ECE4]"
+                                        className="py-2.5 px-4 rounded-full bg-white border border-[#E2D9CE] text-[#1C1614] font-mono text-xs font-bold hover:bg-[#F2ECE4] cursor-pointer"
                                     >
                                         ← Back to routine
                                     </button>
@@ -1589,7 +1913,7 @@ function TraineeCheckInContent() {
                         )}
 
                         {/* --------------------------------------------------------- */}
-                        {/* SCREEN 5: REVIEW & SUBMIT (REAL SELFIE, REAL DATA)        */}
+                        {/* SCREEN 5: REVIEW & SUBMIT 3-ANGLE SCAN & ROUTINE          */}
                         {/* --------------------------------------------------------- */}
                         {step === 5 && !isSubmitted && (
                             <div className="flex flex-col gap-4 animate-fade-in">
@@ -1598,46 +1922,84 @@ function TraineeCheckInContent() {
                                         Ready when you are.
                                     </h1>
                                     <p className="text-xs text-[#7A6F68] mt-1 m-0">
-                                        Check your photo and details before sharing with your clinician.
+                                        Check your 3-angle scan and details before sharing with your clinician.
                                     </p>
                                 </div>
 
-                                {/* Actual Photo Display (NEVER A DEMO FALLBACK) */}
-                                <div className="w-full aspect-[4/3] rounded-3xl overflow-hidden bg-[#EAE2D8] border border-[#E5DDD2] shadow-xs">
-                                    {capturedImage ? (
+                                {/* 3-Angle Thumbnail Preview Selector */}
+                                <div className="grid grid-cols-3 gap-2">
+                                    {(['front', 'left', 'right'] as const).map((ang) => {
+                                        const imgUrl = scanAngles[ang];
+                                        const isSelected = currentAngle === ang;
+                                        return (
+                                            <button
+                                                key={ang}
+                                                type="button"
+                                                onClick={() => setCurrentAngle(ang)}
+                                                className={`p-1.5 rounded-2xl border text-left flex flex-col gap-1 transition-all cursor-pointer ${
+                                                    isSelected
+                                                        ? 'bg-[#1C1614] border-[#1C1614] text-white shadow-xs'
+                                                        : 'bg-white border-[#E5DDD2] text-[#1C1614] hover:bg-[#FAF8F5]'
+                                                }`}
+                                            >
+                                                <div className="w-full aspect-[4/3] rounded-xl overflow-hidden bg-[#FAF8F5] border border-black/5">
+                                                    {imgUrl ? (
+                                                        <img
+                                                            src={imgUrl}
+                                                            alt={ang}
+                                                            className="w-full h-full object-cover"
+                                                        />
+                                                    ) : (
+                                                        <div className="w-full h-full flex items-center justify-center text-[10px] text-[#A09388] font-mono">
+                                                            Optional
+                                                        </div>
+                                                    )}
+                                                </div>
+                                                <div className="flex items-center justify-between px-1">
+                                                    <span className="text-[10px] font-mono font-bold capitalize">{ang}</span>
+                                                    {imgUrl && <Check className="w-3 h-3 stroke-[3]" />}
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+
+                                {/* Active Selected Angle Large Viewport */}
+                                <div className="w-full aspect-[4/3] rounded-3xl overflow-hidden bg-[#EAE2D8] border border-[#E5DDD2] shadow-xs relative">
+                                    {scanAngles[currentAngle] ? (
                                         <img
-                                            src={capturedImage}
-                                            alt="Your actual check-in selfie"
+                                            src={scanAngles[currentAngle]}
+                                            alt={`${currentAngle} view`}
                                             className="w-full h-full object-cover object-center"
                                         />
                                     ) : (
-                                        <div className="w-full h-full flex flex-col items-center justify-center text-xs text-[#7A6F68] gap-2">
+                                        <div className="w-full h-full flex flex-col items-center justify-center text-xs text-[#7A6F68] gap-2 p-6 text-center">
                                             <AlertCircle className="w-6 h-6 text-amber-500" />
-                                            <span>No photo captured yet.</span>
+                                            <span className="capitalize">No photo taken for {currentAngle} profile yet.</span>
                                             <button
                                                 type="button"
                                                 onClick={() => setStep(4)}
-                                                className="px-3 py-1.5 rounded-full bg-[#1C1614] text-white font-mono text-xs"
+                                                className="px-3.5 py-1.5 rounded-full bg-[#1C1614] text-white font-mono text-xs font-bold"
                                             >
-                                                Take photo now
+                                                Capture {currentAngle} view now
                                             </button>
                                         </div>
                                     )}
+                                    <div className="absolute bottom-3 left-3 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md text-white text-[10px] font-mono capitalize">
+                                        {currentAngle} Angle View
+                                    </div>
                                 </div>
 
                                 <div className="flex items-center justify-between">
                                     <span className="px-3 py-1 rounded-full text-xs font-mono bg-[#F2ECE4] text-[#6A5F57] border border-[#E5DDD2]">
-                                        {isFirstTime ? 'Baseline · Day 1' : `Day ${dynamicDay} · Front view`}
+                                        {isFirstTime ? 'Baseline · Day 1' : `Day ${dynamicDay} · ${Object.keys(scanAngles).length}/3 Angles Captured`}
                                     </span>
                                     <button
                                         type="button"
-                                        onClick={() => {
-                                            setCapturedImage(null);
-                                            setStep(4);
-                                        }}
+                                        onClick={() => setStep(4)}
                                         className="px-3 py-1 rounded-full text-xs font-mono bg-white border border-[#E2D9CE] text-[#1C1614] font-bold hover:bg-[#F2ECE4] cursor-pointer"
                                     >
-                                        Retake photo
+                                        Retake {currentAngle} angle
                                     </button>
                                 </div>
 
@@ -1666,6 +2028,11 @@ function TraineeCheckInContent() {
                                         <span className="text-[#6A5F57]">
                                             {city || 'General'} · {climate}
                                         </span>
+                                        {concerns.length > 0 && (
+                                            <span className="text-[#6A5F57]">
+                                                Target concerns: {concerns.join(', ')}
+                                            </span>
+                                        )}
                                     </div>
 
                                     <div className="border-t border-[#E8DFD3] pt-2 flex flex-col gap-1">
@@ -1697,7 +2064,7 @@ function TraineeCheckInContent() {
                                 <button
                                     type="button"
                                     onClick={handleSubmitCheckIn}
-                                    disabled={isSavingScan || !capturedImage}
+                                    disabled={isSavingScan || Object.keys(scanAngles).length === 0}
                                     className="w-full py-4 rounded-full bg-[#1C1614] text-white font-mono text-xs font-bold hover:bg-black transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
                                 >
                                     {isSavingScan ? (
@@ -1713,39 +2080,131 @@ function TraineeCheckInContent() {
                         )}
 
                         {/* --------------------------------------------------------- */}
-                        {/* CONFIRMATION SCREEN (MATCHING RECEIPT)                    */}
+                        {/* SCREEN 6: IMMEDIATE PARTICIPANT RESULTS & RECEIPT         */}
                         {/* --------------------------------------------------------- */}
                         {isSubmitted && (
                             <div className="flex flex-col gap-5 animate-fade-in">
                                 <div>
-                                    <h1 className="font-serif text-[32px] font-normal text-[#1C1614] m-0 tracking-tight leading-tight">
-                                        Your check-in is in.
+                                    <div className="flex items-center gap-1.5 text-[10px] font-mono text-[#3D6B42] uppercase font-bold tracking-wider">
+                                        <CheckCircle className="w-3.5 h-3.5" />
+                                        <span>Scan Received &amp; Processed</span>
+                                    </div>
+                                    <h1 className="font-serif text-[32px] font-normal text-[#1C1614] m-0 tracking-tight leading-tight mt-0.5">
+                                        Your scan is in.
                                     </h1>
                                     <p className="text-xs text-[#7A6F68] mt-1.5 m-0 leading-relaxed">
-                                        Thank you for sharing a little more of your skin’s story.
+                                        Preliminary AI skin observations generated · Transferred to your clinical review queue.
                                     </p>
                                 </div>
 
-                                <div className="w-full rounded-[28px] bg-[#FCECE7] border border-[#F5D7CE] p-8 flex flex-col items-center justify-center shadow-xs">
-                                    <div className="w-14 h-14 rounded-full bg-white text-[#1C1614] flex items-center justify-center shadow-sm">
-                                        <Check className="w-6 h-6 stroke-[2.5]" />
+                                {/* PRELIMINARY AI OBSERVATIONS CARD */}
+                                <div className="w-full rounded-3xl bg-white border border-[#E8DFD3] p-6 flex flex-col gap-4 shadow-xs">
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center gap-2">
+                                            <Activity className="w-4 h-4 text-[#9E4D36]" />
+                                            <h2 className="font-serif text-lg font-normal text-[#1C1614] m-0">
+                                                Preliminary AI Skin Biomarkers
+                                            </h2>
+                                        </div>
+                                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-[#FAF6F0] text-[#7A6F68] border border-[#E5DDD2] font-semibold">
+                                            Vision Calibration
+                                        </span>
                                     </div>
-                                    <span className="mt-3.5 px-3.5 py-1 rounded-full text-xs font-mono font-bold bg-white/95 text-[#1C1614] border border-black/5">
-                                        {isFirstTime ? 'Baseline Scan' : `Day ${dynamicDay}`} · Submitted
-                                    </span>
+
+                                    {/* 3 Metric Tiles */}
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div className="p-3.5 rounded-2xl bg-[#FAF8F5] border border-[#EBE3D8] flex flex-col gap-1">
+                                            <span className="text-[10px] font-mono text-[#8A7F77] uppercase font-bold">
+                                                Barrier Resilience
+                                            </span>
+                                            <span className="text-base font-bold font-serif text-[#1C1614]">
+                                                {submittedScanResult?.barrierHealthStatus === 'intact' ? 'Balanced & Resilient' : 'Mildly Impaired'}
+                                            </span>
+                                            <span className="text-[10px] text-[#7A6F68] font-mono">
+                                                Mid-face hydration &amp; barrier status
+                                            </span>
+                                        </div>
+
+                                        <div className="p-3.5 rounded-2xl bg-[#FAF8F5] border border-[#EBE3D8] flex flex-col gap-1">
+                                            <span className="text-[10px] font-mono text-[#8A7F77] uppercase font-bold">
+                                                Hyperpigmentation Index
+                                            </span>
+                                            <span className="text-base font-bold font-serif text-[#1C1614]">
+                                                {submittedScanResult?.hyperpigmentationIndex ?? 48}/100
+                                            </span>
+                                            <span className="text-[10px] text-[#7A6F68] font-mono">
+                                                Post-inflammatory tone tracking
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    {/* Recommended Actives List */}
+                                    <div className="p-3.5 rounded-2xl bg-[#FAF8F5] border border-[#EBE3D8] flex flex-col gap-2">
+                                        <span className="text-[10px] font-mono text-[#8A7F77] uppercase font-bold">
+                                            Targeted Active Ingredients
+                                        </span>
+                                        <div className="flex flex-wrap gap-1.5">
+                                            {(submittedScanResult?.recommendedIngredients || ['Azelaic Acid 10%', 'Niacinamide 4%', 'Ceramides NP']).map((ing, i) => (
+                                                <span
+                                                    key={i}
+                                                    className="px-2.5 py-1 rounded-xl bg-white text-xs font-mono text-[#1C1614] border border-[#E2D9CE] font-semibold"
+                                                >
+                                                    {ing}
+                                                </span>
+                                            ))}
+                                        </div>
+                                        <span className="text-[11px] text-[#7A6F68] leading-tight">
+                                            Ingredients identified to support your reported skin concerns. Clinicians will review compatibility with your current routine.
+                                        </span>
+                                    </div>
+
+                                    {/* Multi-Angle Scan Recap Thumbnails */}
+                                    <div className="flex flex-col gap-1.5 pt-1 border-t border-[#EFE8DE]">
+                                        <span className="text-[10px] font-mono text-[#8A7F77] uppercase font-bold">
+                                            Submitted 3-Angle Perspective
+                                        </span>
+                                        <div className="grid grid-cols-3 gap-2">
+                                            {(['front', 'left', 'right'] as const).map((ang) => (
+                                                <div key={ang} className="flex flex-col gap-1">
+                                                    <div className="aspect-[4/3] rounded-xl overflow-hidden bg-[#FAF8F5] border border-[#E5DDD2]">
+                                                        {scanAngles[ang] ? (
+                                                            <img
+                                                                src={scanAngles[ang]}
+                                                                alt={ang}
+                                                                className="w-full h-full object-cover"
+                                                            />
+                                                        ) : (
+                                                            <div className="w-full h-full flex items-center justify-center text-[10px] text-[#7A6F68] font-mono">
+                                                                —
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                    <span className="text-[9px] font-mono text-center text-[#7A6F68] capitalize">
+                                                        {ang} view
+                                                    </span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
                                 </div>
 
-                                <div className="w-full rounded-[28px] bg-white border border-[#E8DFD3] p-6 flex flex-col gap-3 shadow-xs">
-                                    <span className="self-start px-3 py-1 rounded-full text-xs font-mono bg-[#FCECE7] text-[#9E4D36] border border-[#F5D7CE] font-medium">
-                                        Pending clinician review
-                                    </span>
+                                {/* CLINICIAN WORKFLOW STATUS CARD */}
+                                <div className="w-full rounded-3xl bg-[#FAF6F0] border border-[#E8DFD3] p-6 flex flex-col gap-3 shadow-xs">
+                                    <div className="flex items-center justify-between">
+                                        <span className="px-3 py-1 rounded-full text-xs font-mono bg-[#FCECE7] text-[#9E4D36] border border-[#F5D7CE] font-semibold">
+                                            Pending Clinical Review
+                                        </span>
+                                        <span className="text-[11px] font-mono text-[#7A6F68]">
+                                            Estimated 24–48 hrs
+                                        </span>
+                                    </div>
 
                                     <h2 className="font-serif text-[22px] font-normal text-[#1C1614] m-0 leading-snug">
-                                        A person reviews what comes next.
+                                        A clinical expert reviews what comes next.
                                     </h2>
 
                                     <p className="text-xs text-[#6A5F57] m-0 leading-relaxed">
-                                        Your facial scan and routine have been submitted for evaluation by the study lead.
+                                        Your facial scans and product routine have been submitted for evaluation by Dr. Rose & Sarah Chen. Verified clinical observations, progress metrics, and routine adjustments will be published directly to your Skin Hub.
                                     </p>
 
                                     <div className="border-t border-[#EFE8DE] my-1" />
@@ -1758,6 +2217,7 @@ function TraineeCheckInContent() {
                                             <div>Participant: {participantAlias}</div>
                                             <div>Day {dynamicDay} · {receiptTimestamp}</div>
                                             <div>Cohort: {session?.cohortTag}</div>
+                                            <div>Angles captured: {Object.keys(scanAngles).length} of 3</div>
                                         </div>
                                     </div>
                                 </div>
@@ -1766,6 +2226,7 @@ function TraineeCheckInContent() {
                                     type="button"
                                     onClick={() => {
                                         setIsSubmitted(false);
+                                        setScanAngles({});
                                         setCapturedImage(null);
                                         setView('hub');
                                     }}

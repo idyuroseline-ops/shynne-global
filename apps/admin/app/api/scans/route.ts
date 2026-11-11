@@ -49,44 +49,62 @@ export async function POST(request: Request) {
         const existingScans = await getScansByUser(userId);
         const calculatedDay = dayNumber || (existingScans.length === 0 ? 1 : (existingScans.length * 7) + 1);
 
-        // Pre-populate realistic AI initial inference
+        // Derive dynamic clinical AI biomarkers based on participant reported skin signals
+        const hasAcne = concerns.some((c: string) => c.toLowerCase().includes('breakout') || c.toLowerCase().includes('acne'));
+        const hasPigment = concerns.some((c: string) => c.toLowerCase().includes('pigment') || c.toLowerCase().includes('dark spot'));
+        const hasSensitivity = concerns.some((c: string) => c.toLowerCase().includes('sensitiv') || c.toLowerCase().includes('redness') || c.toLowerCase().includes('barrier'));
+        const hasDryness = concerns.some((c: string) => c.toLowerCase().includes('dry') || c.toLowerCase().includes('flak'));
+
+        const calculatedPigmentIndex = hasPigment ? 54 : 32;
+        const calculatedBarrier: 'intact' | 'mildly_impaired' = hasSensitivity || hasDryness ? 'mildly_impaired' : 'intact';
+        const calculatedLesions = hasAcne ? 3 : 0;
+
+        const calculatedIngredients: string[] = [];
+        if (hasPigment) calculatedIngredients.push('Azelaic Acid 10%', 'Niacinamide 4%');
+        if (hasAcne) calculatedIngredients.push('Zinc PCA', 'Salicylic Acid 2%');
+        if (hasSensitivity || hasDryness) calculatedIngredients.push('Ceramides NP', 'Centella Asiatica (Cica)');
+        if (calculatedIngredients.length === 0) calculatedIngredients.push('Niacinamide 3%', 'Ceramides NP', 'Zinc PCA');
+
+        // Pre-populate realistic AI inference
         const defaultRawJson: QwenScanOutput = {
-            hyperpigmentation_index: 48,
+            hyperpigmentation_index: calculatedPigmentIndex,
             hyperpigmentation_regions: [
                 {
                     id: `anno_ai_hp_${Date.now()}`,
-                    label: 'Solar Lentigo / Sun Spot',
+                    label: hasPigment ? 'Post-Inflammatory Hyperpigmentation (PIH)' : 'Even Tone Profile',
                     type: 'hyperpigmentation',
                     x: 35,
                     y: 42,
                     width: 14,
                     height: 12,
-                    severity: 'moderate',
+                    severity: hasPigment ? 'moderate' : 'mild',
                     confidence: 0.94,
                 },
                 {
                     id: `anno_ai_red_${Date.now()}`,
-                    label: 'Cheek Barrier Redness',
+                    label: hasSensitivity ? 'Mid-Cheek Erythema / Barrier Redness' : 'Balanced Midface',
                     type: 'barrier_redness',
                     x: 52,
                     y: 50,
                     width: 16,
                     height: 14,
-                    severity: 'mild',
+                    severity: hasSensitivity ? 'mild' : undefined,
                     confidence: 0.89,
                 },
             ],
-            barrier_health_status: 'mildly_impaired',
-            active_lesion_count: 2,
-            recommended_ingredients: ['Azelaic Acid 10%', 'Niacinamide 3%', 'Ceramides NP'],
+            barrier_health_status: calculatedBarrier,
+            active_lesion_count: calculatedLesions,
+            recommended_ingredients: Array.from(new Set(calculatedIngredients)).slice(0, 4),
             climate_context: {
-                temp: '24°C',
-                humidity: '65%',
-                zone: 'Temperate / Urban',
+                temp: '26°C',
+                humidity: '68%',
+                zone: 'Tropical / Urban AC',
             },
             skinType: {
-                friendlyName: 'Combination, Barrier-Sensitive',
-                simpleSummary: 'Mild redness across mid-face with localised post-inflammatory pigmentation.',
+                friendlyName: hasAcne && hasPigment ? 'Melanin-Rich, Blemish-Prone' : 'Combination, Barrier-Sensitive',
+                simpleSummary: hasPigment
+                    ? 'Localized post-inflammatory pigment on lateral cheek with underlying barrier resilience.'
+                    : 'Balanced skin texture with stable cutaneous barrier.',
             },
         };
 
@@ -96,9 +114,9 @@ export async function POST(request: Request) {
             imageUrl,
             images: images || { front: imageUrl },
             qwenRawJson: defaultRawJson,
-            hyperpigmentationIndex: 48,
-            barrierHealthStatus: 'mildly_impaired',
-            activeLesionCount: 2,
+            hyperpigmentationIndex: calculatedPigmentIndex,
+            barrierHealthStatus: calculatedBarrier,
+            activeLesionCount: calculatedLesions,
             recommendedIngredients: defaultRawJson.recommended_ingredients,
             climateContext: defaultRawJson.climate_context,
             humanVerified: false, // Must be verified by clinician admin

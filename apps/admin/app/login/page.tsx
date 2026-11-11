@@ -1,9 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { Lock, Eye, EyeOff, ShieldCheck, ArrowRight, Sparkles } from 'lucide-react';
+import { ShynneLogo } from '../components/shynne-logo';
 
 export default function AdminLoginPage() {
     const router = useRouter();
@@ -55,14 +55,11 @@ export default function AdminLoginPage() {
                 {/* Branding Header */}
                 <div className="text-center mb-8 flex flex-col items-center">
                     <div className="mb-4">
-                        <Image
-                            src="/images/shynne-logo.png"
-                            alt="SHYNNE"
+                        <ShynneLogo
                             width={160}
                             height={59}
                             className="h-10 sm:h-11 w-auto object-contain"
                             priority
-                            unoptimized
                         />
                     </div>
                     <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#1C1614]/5 border border-[#1C1614]/10 mb-3 text-xs font-mono uppercase tracking-widest text-[#1C1614]/80">
