@@ -12,8 +12,9 @@ import {
     IngredientCorrelation,
     correlateRegimenWithDeltas,
 } from '@shynne/types';
+import { getMongoDb, isMongoConfigured } from './mongodb';
 
-export { correlateRegimenWithDeltas };
+export { correlateRegimenWithDeltas, getMongoDb, isMongoConfigured };
 export type { IngredientCorrelation };
 
 // ---------------------------------------------------------------------------
@@ -279,6 +280,15 @@ seedLocalDemoScansIfEmpty();
 // --- SCANS DATA ACCESS METHODS ---
 
 export async function getAllScans(): Promise<ScanRecord[]> {
+    const db = await getMongoDb();
+    if (db) {
+        try {
+            const docs = await db.collection<any>('scans').find({}).sort({ createdAt: -1 }).toArray();
+            if (docs.length > 0) return docs;
+        } catch (err) {
+            console.warn('[MongoDB] getAllScans fallback:', err);
+        }
+    }
     const store = readStore<ScanRecord>(SCANS_FILE);
     return Array.from(store.values()).sort(
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -286,11 +296,29 @@ export async function getAllScans(): Promise<ScanRecord[]> {
 }
 
 export async function getScanById(id: string): Promise<ScanRecord | null> {
+    const db = await getMongoDb();
+    if (db) {
+        try {
+            const doc = await db.collection<any>('scans').findOne({ _id: id });
+            if (doc) return doc;
+        } catch (err) {
+            console.warn('[MongoDB] getScanById fallback:', err);
+        }
+    }
     const store = readStore<ScanRecord>(SCANS_FILE);
     return store.get(id) || null;
 }
 
 export async function getScansByUser(userId: string): Promise<ScanRecord[]> {
+    const db = await getMongoDb();
+    if (db) {
+        try {
+            const docs = await db.collection<any>('scans').find({ userId }).sort({ dayNumber: 1 }).toArray();
+            if (docs.length > 0) return docs;
+        } catch (err) {
+            console.warn('[MongoDB] getScansByUser fallback:', err);
+        }
+    }
     const store = readStore<ScanRecord>(SCANS_FILE);
     return Array.from(store.values())
         .filter((s) => s.userId === userId)
@@ -308,12 +336,22 @@ export async function getLatestScan(userId: string): Promise<ScanRecord | null> 
 }
 
 export async function saveScanRecord(scan: Omit<ScanRecord, '_id' | 'createdAt'>): Promise<ScanRecord> {
-    const store = readStore<ScanRecord>(SCANS_FILE);
     const record: ScanRecord = {
         ...scan,
         _id: `scan_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
         createdAt: new Date().toISOString(),
     };
+
+    const db = await getMongoDb();
+    if (db) {
+        try {
+            await db.collection<any>('scans').insertOne({ ...record });
+        } catch (err) {
+            console.warn('[MongoDB] saveScanRecord error:', err);
+        }
+    }
+
+    const store = readStore<ScanRecord>(SCANS_FILE);
     store.set(record._id, record);
     writeStore(SCANS_FILE, store);
     return record;
@@ -332,6 +370,30 @@ export async function updateScanVerification(
 ): Promise<ScanRecord | null> {
     const store = readStore<ScanRecord>(SCANS_FILE);
     const scan = store.get(id);
+
+    const verifiedAt = new Date().toISOString();
+    const db = await getMongoDb();
+    if (db) {
+        try {
+            await db.collection<any>('scans').updateOne(
+                { _id: id },
+                {
+                    $set: {
+                        humanVerified: updates.humanVerified,
+                        ...(updates.verifiedBy ? { verifiedBy: updates.verifiedBy } : {}),
+                        ...(updates.assignedTrainerId ? { assignedTrainerId: updates.assignedTrainerId } : {}),
+                        ...(updates.cohortTag ? { cohortTag: updates.cohortTag } : {}),
+                        ...(updates.activeRegimen ? { activeRegimen: updates.activeRegimen } : {}),
+                        ...(updates.annotationOverrides ? { annotationOverrides: updates.annotationOverrides } : {}),
+                        verifiedAt,
+                    },
+                }
+            );
+        } catch (err) {
+            console.warn('[MongoDB] updateScanVerification error:', err);
+        }
+    }
+
     if (!scan) return null;
 
     const updated: ScanRecord = {
@@ -341,7 +403,7 @@ export async function updateScanVerification(
         assignedTrainerId: updates.assignedTrainerId !== undefined ? updates.assignedTrainerId : scan.assignedTrainerId,
         cohortTag: updates.cohortTag !== undefined ? updates.cohortTag : scan.cohortTag,
         activeRegimen: updates.activeRegimen !== undefined ? updates.activeRegimen : scan.activeRegimen,
-        verifiedAt: new Date().toISOString(),
+        verifiedAt,
         annotationOverrides: updates.annotationOverrides
             ? { ...scan.annotationOverrides, ...updates.annotationOverrides }
             : scan.annotationOverrides,
@@ -355,6 +417,15 @@ export async function updateScanVerification(
 // --- TRAINEE SESSIONS METHODS ---
 
 export async function getAllTraineeSessions(): Promise<TraineeSessionRecord[]> {
+    const db = await getMongoDb();
+    if (db) {
+        try {
+            const docs = await db.collection<any>('trainees').find({}).sort({ createdAt: -1 }).toArray();
+            if (docs.length > 0) return docs;
+        } catch (err) {
+            console.warn('[MongoDB] getAllTraineeSessions fallback:', err);
+        }
+    }
     const store = readStore<TraineeSessionRecord>(TRAINEES_FILE);
     return Array.from(store.values()).sort(
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -362,6 +433,15 @@ export async function getAllTraineeSessions(): Promise<TraineeSessionRecord[]> {
 }
 
 export async function getTraineeSessionByToken(token: string): Promise<TraineeSessionRecord | null> {
+    const db = await getMongoDb();
+    if (db) {
+        try {
+            const doc = await db.collection<any>('trainees').findOne({ token });
+            if (doc) return doc;
+        } catch (err) {
+            console.warn('[MongoDB] getTraineeSessionByToken fallback:', err);
+        }
+    }
     const store = readStore<TraineeSessionRecord>(TRAINEES_FILE);
     for (const session of store.values()) {
         if (session.token === token) return session;
@@ -375,7 +455,6 @@ export async function createTraineeSession(data: {
     cohortTag: string;
     category?: string;
 }): Promise<TraineeSessionRecord> {
-    const store = readStore<TraineeSessionRecord>(TRAINEES_FILE);
     const token = `trn_${Date.now().toString(36)}_${Math.random().toString(36).substr(2, 5)}`;
     const session: TraineeSessionRecord = {
         sessionId: `sess_${Date.now()}`,
@@ -390,12 +469,36 @@ export async function createTraineeSession(data: {
         createdAt: new Date().toISOString(),
         annotationsCount: 0,
     };
+
+    const db = await getMongoDb();
+    if (db) {
+        try {
+            await db.collection<any>('trainees').insertOne({ ...session });
+        } catch (err) {
+            console.warn('[MongoDB] createTraineeSession error:', err);
+        }
+    }
+
+    const store = readStore<TraineeSessionRecord>(TRAINEES_FILE);
     store.set(session.sessionId, session);
     writeStore(TRAINEES_FILE, store);
     return session;
 }
 
 export async function acceptTraineeConsent(token: string): Promise<TraineeSessionRecord | null> {
+    const consentTimestamp = new Date().toISOString();
+    const db = await getMongoDb();
+    if (db) {
+        try {
+            await db.collection<any>('trainees').updateOne(
+                { token },
+                { $set: { legalConsentAccepted: true, consentTimestamp } }
+            );
+        } catch (err) {
+            console.warn('[MongoDB] acceptTraineeConsent error:', err);
+        }
+    }
+
     const store = readStore<TraineeSessionRecord>(TRAINEES_FILE);
     let target: TraineeSessionRecord | null = null;
     for (const session of store.values()) {
@@ -404,19 +507,32 @@ export async function acceptTraineeConsent(token: string): Promise<TraineeSessio
     if (!target) return null;
 
     target.legalConsentAccepted = true;
-    target.consentTimestamp = new Date().toISOString();
+    target.consentTimestamp = consentTimestamp;
     store.set(target.sessionId, target);
     writeStore(TRAINEES_FILE, store);
     return target;
 }
 
 export async function endTraineeSession(sessionId: string): Promise<TraineeSessionRecord | null> {
+    const endedAt = new Date().toISOString();
+    const db = await getMongoDb();
+    if (db) {
+        try {
+            await db.collection<any>('trainees').updateOne(
+                { sessionId },
+                { $set: { status: 'completed', endedAt } }
+            );
+        } catch (err) {
+            console.warn('[MongoDB] endTraineeSession error:', err);
+        }
+    }
+
     const store = readStore<TraineeSessionRecord>(TRAINEES_FILE);
     const session = store.get(sessionId);
     if (!session) return null;
 
     session.status = 'completed';
-    session.endedAt = new Date().toISOString();
+    session.endedAt = endedAt;
     store.set(sessionId, session);
     writeStore(TRAINEES_FILE, store);
     return session;
@@ -426,6 +542,18 @@ export async function updateTraineeSession(
     sessionId: string,
     updates: Partial<TraineeSessionRecord>
 ): Promise<TraineeSessionRecord | null> {
+    const db = await getMongoDb();
+    if (db) {
+        try {
+            await db.collection<any>('trainees').updateOne(
+                { sessionId },
+                { $set: { ...updates } }
+            );
+        } catch (err) {
+            console.warn('[MongoDB] updateTraineeSession error:', err);
+        }
+    }
+
     const store = readStore<TraineeSessionRecord>(TRAINEES_FILE);
     const session = store.get(sessionId);
     if (!session) return null;
@@ -685,6 +813,15 @@ function seedDefaultProductsIfEmpty() {
 seedDefaultProductsIfEmpty();
 
 export async function getAllIngestedProducts(): Promise<IngestedProductItem[]> {
+    const db = await getMongoDb();
+    if (db) {
+        try {
+            const docs = await db.collection<any>('products').find({}).sort({ addedAt: -1 }).toArray();
+            if (docs.length > 0) return docs;
+        } catch (err) {
+            console.warn('[MongoDB] getAllIngestedProducts fallback:', err);
+        }
+    }
     seedDefaultProductsIfEmpty();
     const store = readStore<IngestedProductItem>(PRODUCTS_FILE);
     return Array.from(store.values()).sort(
@@ -695,12 +832,22 @@ export async function getAllIngestedProducts(): Promise<IngestedProductItem[]> {
 export async function saveIngestedProduct(
     product: Omit<IngestedProductItem, 'id' | 'addedAt'>
 ): Promise<IngestedProductItem> {
-    const store = readStore<IngestedProductItem>(PRODUCTS_FILE);
     const record: IngestedProductItem = {
         ...product,
         id: `prod_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`,
         addedAt: new Date().toISOString(),
     };
+
+    const db = await getMongoDb();
+    if (db) {
+        try {
+            await db.collection<any>('products').insertOne({ ...record });
+        } catch (err) {
+            console.warn('[MongoDB] saveIngestedProduct error:', err);
+        }
+    }
+
+    const store = readStore<IngestedProductItem>(PRODUCTS_FILE);
     store.set(record.id, record);
     writeStore(PRODUCTS_FILE, store);
     return record;
@@ -779,6 +926,15 @@ export async function updateTrainer(id: string, updates: Partial<Omit<TrainerPro
 // --- REVIEWER WORKBENCH METHODS ---
 
 export async function getAllReviewers(): Promise<ReviewerRecord[]> {
+    const db = await getMongoDb();
+    if (db) {
+        try {
+            const docs = await db.collection<any>('reviewers').find({}).sort({ createdAt: -1 }).toArray();
+            if (docs.length > 0) return docs;
+        } catch (err) {
+            console.warn('[MongoDB] getAllReviewers fallback:', err);
+        }
+    }
     const store = readStore<ReviewerRecord>(REVIEWERS_FILE);
     return Array.from(store.values()).sort(
         (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -786,6 +942,15 @@ export async function getAllReviewers(): Promise<ReviewerRecord[]> {
 }
 
 export async function getReviewerByToken(token: string): Promise<ReviewerRecord | null> {
+    const db = await getMongoDb();
+    if (db) {
+        try {
+            const doc = await db.collection<any>('reviewers').findOne({ token, isActive: true });
+            if (doc) return doc;
+        } catch (err) {
+            console.warn('[MongoDB] getReviewerByToken fallback:', err);
+        }
+    }
     const store = readStore<ReviewerRecord>(REVIEWERS_FILE);
     for (const reviewer of store.values()) {
         if (reviewer.token === token && reviewer.isActive) return reviewer;
