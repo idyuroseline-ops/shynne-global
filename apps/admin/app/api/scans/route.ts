@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import { getAllScans, getScansByUser, getBaselineScan, getLatestScan, saveScanRecord } from '@shynne/database';
-import { ScanRecord, QwenScanOutput } from '@shynne/types';
+import { ScanRecord, QwenScanOutput, MetricDeltas } from '@shynne/types';
 
 export async function GET(request: Request) {
     try {
         const { searchParams } = new URL(request.url);
-        const userId = searchParams.get('userId');
+        const userId = searchParams.get('userId') || searchParams.get('traineeId') || searchParams.get('token');
         const type = searchParams.get('type');
 
         if (type === 'baseline' && userId) {
@@ -36,6 +36,8 @@ export async function POST(request: Request) {
         const body = await request.json();
         const {
             userId = 'trainee-participant',
+            traineeId,
+            token,
             imageUrl,
             images,
             cohortTag = 'Cohort-2026-Batch-1',
@@ -45,8 +47,9 @@ export async function POST(request: Request) {
             dayNumber,
         } = body;
 
-        // Count previous scans for this user to calculate progressive day number
-        const existingScans = await getScansByUser(userId);
+        // Query historical scans by traineeId, token, or userId
+        const lookupKey = traineeId || token || userId;
+        const existingScans = await getScansByUser(lookupKey);
         const calculatedDay = dayNumber || (existingScans.length === 0 ? 1 : (existingScans.length * 7) + 1);
 
         // Derive dynamic clinical AI biomarkers based on participant reported skin signals
@@ -58,6 +61,37 @@ export async function POST(request: Request) {
         const calculatedPigmentIndex = hasPigment ? 54 : 32;
         const calculatedBarrier: 'intact' | 'mildly_impaired' = hasSensitivity || hasDryness ? 'mildly_impaired' : 'intact';
         const calculatedLesions = hasAcne ? 3 : 0;
+
+        // Compute longitudinal delta against baseline scan if available
+        let deltas: MetricDeltas | undefined = undefined;
+        if (existingScans.length > 0) {
+            const baseline = existingScans[0];
+            const basePigment = baseline.hyperpigmentationIndex ?? calculatedPigmentIndex;
+            const diffPigment = calculatedPigmentIndex - basePigment;
+            const pctPigment = basePigment > 0 ? Math.round((diffPigment / basePigment) * 100) : 0;
+            const baseLesions = baseline.activeLesionCount ?? calculatedLesions;
+            const diffLesions = calculatedLesions - baseLesions;
+            const baseBarrier = baseline.barrierHealthStatus || 'intact';
+            const daysElapsed = Math.max(1, (calculatedDay - (baseline.dayNumber || 1)));
+
+            deltas = {
+                hyperpigmentationDiff: diffPigment,
+                hyperpigmentationPercentChange: pctPigment,
+                barrierStatusChange: {
+                    from: baseBarrier,
+                    to: calculatedBarrier,
+                    label: baseBarrier === calculatedBarrier ? 'Barrier status stable' : `Shifted from ${baseBarrier} ➔ ${calculatedBarrier}`,
+                    improved: calculatedBarrier === 'intact' && baseBarrier !== 'intact',
+                },
+                lesionCountDiff: diffLesions,
+                daysElapsed,
+                summary: `Progress over ${daysElapsed} days: ${diffPigment <= 0 ? 'Improvement' : 'Observation'} in pigment marker (${diffPigment}%).`,
+                insights: [
+                    diffPigment <= 0 ? 'Melanin cluster concentration stabilized or decreased.' : 'Localized melanin activity detected.',
+                    calculatedBarrier === 'intact' ? 'Lipid barrier integrity intact.' : 'Slight barrier reactivity noted.',
+                ],
+            };
+        }
 
         const calculatedIngredients: string[] = [];
         if (hasPigment) calculatedIngredients.push('Azelaic Acid 10%', 'Niacinamide 4%');
@@ -110,6 +144,8 @@ export async function POST(request: Request) {
 
         const newRecord = await saveScanRecord({
             userId,
+            traineeId,
+            token,
             dayNumber: calculatedDay,
             imageUrl,
             images: images || { front: imageUrl },
@@ -125,6 +161,7 @@ export async function POST(request: Request) {
             annotationOverrides: {
                 reviewer_notes: routineSummary ? `Reported Routine: ${routineSummary}` : undefined,
             },
+            deltas,
         });
 
         return NextResponse.json({ success: true, data: newRecord }, { status: 201 });

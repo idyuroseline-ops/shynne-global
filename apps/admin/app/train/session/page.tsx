@@ -137,9 +137,10 @@ function TraineeCheckInContent() {
                     );
                 }
 
-                // Fetch past scans for this participant
-                if (sess.traineeName) {
-                    const scansRes = await fetch(`/api/scans?userId=${encodeURIComponent(sess.traineeName)}`);
+                // Fetch past scans for this participant (lookup by traineeId, token, or traineeName)
+                const lookupId = sess.traineeId || sess.token || sess.traineeName;
+                if (lookupId) {
+                    const scansRes = await fetch(`/api/scans?userId=${encodeURIComponent(lookupId)}&token=${encodeURIComponent(sess.token)}`);
                     const scansJson = await scansRes.json();
                     if (scansJson?.data) {
                         setScans(scansJson.data);
@@ -169,10 +170,11 @@ function TraineeCheckInContent() {
         if (!session) return 1;
         if (scans.length === 0) return 1;
 
-        // Day based on time since session registration
+        // Calculate based on registration timeline or progressive milestone
         const start = new Date(session.createdAt).getTime();
         const diffDays = Math.floor((Date.now() - start) / (1000 * 60 * 60 * 24));
-        return Math.max(1, diffDays > 0 ? diffDays + 1 : (scans.length * 7) + 1);
+        const progressiveDay = (scans.length * 7) + 1;
+        return Math.max(progressiveDay, diffDays + 1);
     }, [session, scans]);
 
     const isFirstTime = scans.length === 0 && !session?.legalConsentAccepted;
@@ -424,8 +426,8 @@ function TraineeCheckInContent() {
 
     // Launch Check-In Flow
     const handleStartCheckIn = () => {
-        // If already consented, skip step 1 directly to step 2 (Skin Today)
-        if (session?.legalConsentAccepted) {
+        // If already consented or has previous scan, skip step 1 directly to step 2 (Skin Today)
+        if (session?.legalConsentAccepted || scans.length > 0) {
             setStep(2);
         } else {
             setStep(1);
@@ -487,6 +489,8 @@ function TraineeCheckInContent() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     userId: participantAlias,
+                    traineeId: session?.traineeId,
+                    token: session?.token,
                     cohortTag: session?.cohortTag || 'Cohort-2026-Batch-1',
                     imageUrl: primaryImage,
                     images: scanAngles,

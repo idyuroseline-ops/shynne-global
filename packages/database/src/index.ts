@@ -313,7 +313,13 @@ export async function getScansByUser(userId: string): Promise<ScanRecord[]> {
     const db = await getMongoDb();
     if (db) {
         try {
-            const docs = await db.collection<any>('scans').find({ userId }).sort({ dayNumber: 1 }).toArray();
+            const docs = await db.collection<any>('scans').find({
+                $or: [
+                    { userId },
+                    { traineeId: userId },
+                    { token: userId },
+                ],
+            }).sort({ dayNumber: 1 }).toArray();
             if (docs.length > 0) return docs;
         } catch (err) {
             console.warn('[MongoDB] getScansByUser fallback:', err);
@@ -321,7 +327,7 @@ export async function getScansByUser(userId: string): Promise<ScanRecord[]> {
     }
     const store = readStore<ScanRecord>(SCANS_FILE);
     return Array.from(store.values())
-        .filter((s) => s.userId === userId)
+        .filter((s) => s.userId === userId || s.traineeId === userId || s.token === userId)
         .sort((a, b) => a.dayNumber - b.dayNumber);
 }
 

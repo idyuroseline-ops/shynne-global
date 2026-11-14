@@ -146,6 +146,8 @@ export interface IngestedProductItem {
 export interface ScanRecord {
     _id: string;
     userId: string;
+    traineeId?: string;
+    token?: string;
     dayNumber: number;
     imageUrl: string; // Cloudinary CDN URL or persistent fallback
     images?: {
@@ -173,6 +175,7 @@ export interface ScanRecord {
         recommended_ingredients?: string[];
         reviewer_notes?: string;
     };
+    deltas?: MetricDeltas;
     createdAt: string;
 }
 
