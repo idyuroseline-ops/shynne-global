@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { TraineeSessionRecord, IngestedProductItem, ScanRecord } from '@shynne/types';
 import { ShynneLogo } from '../../components/shynne-logo';
+import { GuidedFaceScanner } from '../../components/guided-face-scanner';
 
 function TraineeCheckInContent() {
     const searchParams = useSearchParams();
@@ -45,15 +46,6 @@ function TraineeCheckInContent() {
     const [isLoading, setIsLoading] = useState(true);
     const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
     const [isSubmitted, setIsSubmitted] = useState(false);
-
-    // Camera & Multi-Angle Scan State
-    const [isCameraBlocked, setIsCameraBlocked] = useState(false);
-    const [isCameraActive, setIsCameraActive] = useState(false);
-    const [cameraError, setCameraError] = useState<string | null>(null);
-    const videoRef = useRef<HTMLVideoElement | null>(null);
-    const canvasRef = useRef<HTMLCanvasElement | null>(null);
-    const fileInputRef = useRef<HTMLInputElement | null>(null);
-    const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
 
     // 3 Angles: front (center), left (45°), right (45°)
     const [currentAngle, setCurrentAngle] = useState<'front' | 'left' | 'right'>('front');
@@ -286,132 +278,6 @@ function TraineeCheckInContent() {
         }
     };
 
-    // Camera Handlers
-    const startCamera = async () => {
-        setIsCameraBlocked(false);
-        setCameraError(null);
-        try {
-            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                setIsCameraBlocked(true);
-                setCameraError('Camera API is not supported on this browser. Please use photo upload.');
-                return;
-            }
-
-            const stream = await navigator.mediaDevices.getUserMedia({
-                video: {
-                    facingMode: 'user',
-                    width: { ideal: 1280 },
-                    height: { ideal: 960 },
-                },
-                audio: false,
-            });
-
-            if (videoRef.current) {
-                videoRef.current.srcObject = stream;
-                videoRef.current.play().catch(() => {});
-            }
-            setCameraStream(stream);
-            setIsCameraActive(true);
-        } catch (err: any) {
-            console.warn('Camera blocked or unavailable', err);
-            setIsCameraBlocked(true);
-            setCameraError(err?.message || 'Camera access denied or busy. Please upload a selfie photo.');
-        }
-    };
-
-    const stopCamera = () => {
-        if (cameraStream) {
-            cameraStream.getTracks().forEach((track) => track.stop());
-            setCameraStream(null);
-        }
-        setIsCameraActive(false);
-    };
-
-    // Auto-manage camera when on step 4
-    useEffect(() => {
-        if (view === 'checkin' && step === 4 && !isCameraBlocked) {
-            // Keep camera running if current angle not yet captured or user wants to retake
-            if (!scanAngles[currentAngle]) {
-                startCamera();
-            }
-        } else if (step !== 4 || view !== 'checkin') {
-            stopCamera();
-        }
-        return () => {
-            stopCamera();
-        };
-    }, [view, step, currentAngle, scanAngles, isCameraBlocked]);
-
-    // Capture photo for the current angle (Front, Left Profile, Right Profile)
-    const capturePhoto = () => {
-        setCameraError(null);
-        if (!videoRef.current || !canvasRef.current) {
-            setCameraError('Video stream not ready. Please tap again or upload.');
-            return;
-        }
-
-        const video = videoRef.current;
-        const canvas = canvasRef.current;
-
-        if (!video.videoWidth || !video.videoHeight) {
-            setCameraError('Camera stream is still initializing. Please wait a moment.');
-            return;
-        }
-
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        const ctx = canvas.getContext('2d');
-        if (ctx) {
-            // Mirror image for natural front-facing selfie
-            ctx.translate(canvas.width, 0);
-            ctx.scale(-1, 1);
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
-
-            const nextAngles = { ...scanAngles, [currentAngle]: dataUrl };
-            setScanAngles(nextAngles);
-            setCapturedImage(nextAngles.front || dataUrl);
-
-            // Progressive auto-advance through angles: front -> left -> right -> step 5
-            if (currentAngle === 'front') {
-                setCurrentAngle('left');
-            } else if (currentAngle === 'left') {
-                setCurrentAngle('right');
-            } else {
-                stopCamera();
-                setStep(5);
-            }
-        }
-    };
-
-    const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const file = e.target.files?.[0];
-        if (file) {
-            const reader = new FileReader();
-            reader.onload = (event) => {
-                if (event.target?.result) {
-                    const dataUrl = event.target.result as string;
-                    const nextAngles = { ...scanAngles, [currentAngle]: dataUrl };
-                    setScanAngles(nextAngles);
-                    setCapturedImage(nextAngles.front || dataUrl);
-                    setIsCameraBlocked(false);
-                    setCameraError(null);
-
-                    // If all 3 are filled, or if front was just uploaded, progress
-                    if (currentAngle === 'front' && !nextAngles.left) {
-                        setCurrentAngle('left');
-                    } else if (currentAngle === 'left' && !nextAngles.right) {
-                        setCurrentAngle('right');
-                    } else {
-                        stopCamera();
-                        setStep(5);
-                    }
-                }
-            };
-            reader.readAsDataURL(file);
-        }
-    };
-
     // Toggle skin concerns (Preserved from original)
     const toggleConcern = (concern: string) => {
         if (concern === 'No particular concern') {
@@ -578,10 +444,7 @@ function TraineeCheckInContent() {
             <div className="w-full max-w-[440px] flex items-center justify-between pb-4">
                 <button
                     type="button"
-                    onClick={() => {
-                        stopCamera();
-                        setView('hub');
-                    }}
+                    onClick={() => setView('hub')}
                     className="focus:outline-none cursor-pointer"
                 >
                     <ShynneLogo
@@ -598,10 +461,7 @@ function TraineeCheckInContent() {
                     {view !== 'hub' && (
                         <button
                             type="button"
-                            onClick={() => {
-                                stopCamera();
-                                setView('hub');
-                            }}
+                            onClick={() => setView('hub')}
                             className="text-xs font-mono font-bold text-[#7A6F68] hover:text-[#1C1614] px-2 py-0.5 rounded border border-[#E5DDD2] bg-white"
                         >
                             Home
@@ -1692,222 +1552,25 @@ function TraineeCheckInContent() {
                                         Find your light.
                                     </h1>
                                     <p className="text-xs text-[#7A6F68] mt-1 m-0">
-                                        Capture 3 angles so clinicians can evaluate all zones of your skin.
+                                        Follow the guided oval and lighting check to capture Front, Left 45°, and Right 45°.
                                     </p>
                                 </div>
 
-                                {/* Angle Selector Bar */}
-                                <div className="grid grid-cols-3 gap-1.5 p-1 bg-white rounded-2xl border border-[#E5DDD2] shadow-2xs">
-                                    {[
-                                        { key: 'front', label: '1. Front View', sub: 'Center' },
-                                        { key: 'left', label: '2. Left Profile', sub: '45° Left' },
-                                        { key: 'right', label: '3. Right Profile', sub: '45° Right' },
-                                    ].map((item) => {
-                                        const isDone = Boolean(scanAngles[item.key as 'front' | 'left' | 'right']);
-                                        const isActive = currentAngle === item.key;
-                                        return (
-                                            <button
-                                                key={item.key}
-                                                type="button"
-                                                onClick={() => setCurrentAngle(item.key as any)}
-                                                className={`py-2 px-1 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer ${
-                                                    isActive
-                                                        ? 'bg-[#1C1614] text-white shadow-xs'
-                                                        : isDone
-                                                        ? 'bg-[#EBF4E8] text-[#2F6B38] border border-[#CFE5CA]'
-                                                        : 'text-[#6A5F57] hover:bg-[#FAF8F5]'
-                                                }`}
-                                            >
-                                                <div className="flex items-center gap-1">
-                                                    <span className="text-[11px] font-mono font-bold">{item.label}</span>
-                                                    {isDone && <Check className="w-3 h-3 stroke-[3]" />}
-                                                </div>
-                                                <span className={`text-[9px] font-mono ${isActive ? 'text-white/70' : 'text-[#8A7F77]'}`}>
-                                                    {item.sub}
-                                                </span>
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-
-                                {/* Viewfinder Box */}
-                                <div className="relative w-full aspect-[3/4] rounded-3xl overflow-hidden bg-[#241E1C] border border-[#E5DDD2] flex flex-col items-center justify-center shadow-inner">
-                                    {scanAngles[currentAngle] ? (
-                                        <img
-                                            src={scanAngles[currentAngle]}
-                                            alt={`${currentAngle} angle selfie`}
-                                            className="w-full h-full object-cover object-center"
-                                        />
-                                    ) : isCameraBlocked ? (
-                                        <div className="flex flex-col items-center gap-3 p-6 text-center text-white">
-                                            <div className="w-14 h-14 rounded-full bg-red-500/20 text-red-400 flex items-center justify-center">
-                                                <CameraOff className="w-7 h-7" />
-                                            </div>
-                                            <span className="text-xs font-mono font-bold text-red-200">
-                                                Camera Unavailable
-                                            </span>
-                                            <p className="text-[11px] text-white/70 max-w-xs leading-relaxed">
-                                                Camera permissions are blocked or unsupported on this device. Please use the button below to take or select a photo.
-                                            </p>
-                                        </div>
-                                    ) : (
-                                        <video
-                                            ref={videoRef}
-                                            autoPlay
-                                            playsInline
-                                            muted
-                                            className="w-full h-full object-cover"
-                                        />
-                                    )}
-
-                                    {/* Top Badges */}
-                                    <div className="absolute top-3 left-3 flex items-center gap-2 z-10">
-                                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-black/60 backdrop-blur-md text-white font-bold border border-white/20 capitalize">
-                                            {currentAngle} View
-                                        </span>
-                                        <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono bg-black/60 backdrop-blur-md text-white font-bold border border-white/20">
-                                            {isFirstTime ? 'Day 1' : `Day ${dynamicDay}`}
-                                        </span>
-                                    </div>
-
-                                    {/* Dashed Angle Guidance Frame */}
-                                    {!scanAngles[currentAngle] && !isCameraBlocked && (
-                                        <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-                                            {currentAngle === 'front' && (
-                                                <div className="w-56 h-80 border-2 border-dashed border-white/90 rounded-[50%] shadow-lg" />
-                                            )}
-                                            {currentAngle === 'left' && (
-                                                <div className="w-56 h-80 border-2 border-dashed border-white/90 rounded-[48%] -rotate-6 shadow-lg relative flex items-center justify-center">
-                                                    <span className="text-[11px] font-mono font-bold text-white bg-black/50 px-2 py-0.5 rounded-full">
-                                                        ← Turn 45° left
-                                                    </span>
-                                                </div>
-                                            )}
-                                            {currentAngle === 'right' && (
-                                                <div className="w-56 h-80 border-2 border-dashed border-white/90 rounded-[48%] rotate-6 shadow-lg relative flex items-center justify-center">
-                                                    <span className="text-[11px] font-mono font-bold text-white bg-black/50 px-2 py-0.5 rounded-full">
-                                                        Turn 45° right →
-                                                    </span>
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
-
-                                    {/* Bottom Floating Instruction */}
-                                    <div className="absolute bottom-4 inset-x-6 flex justify-center z-10">
-                                        <div className="w-full py-2 px-3 rounded-2xl bg-white/95 text-center text-xs font-bold text-[#1C1614] shadow-md border border-black/10">
-                                            {scanAngles[currentAngle]
-                                                ? `${currentAngle.toUpperCase()} photo captured!`
-                                                : currentAngle === 'front'
-                                                ? 'Look straight ahead · Keep face centered.'
-                                                : currentAngle === 'left'
-                                                ? 'Turn head 45° left · Left cheek & jawline.'
-                                                : 'Turn head 45° right · Right cheek & jawline.'}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <canvas ref={canvasRef} className="hidden" />
-
-                                {cameraError && (
-                                    <div className="p-3 bg-red-50 border border-red-200 rounded-2xl text-xs text-red-700 flex items-center gap-2">
-                                        <AlertCircle className="w-4 h-4 shrink-0 text-red-500" />
-                                        <span>{cameraError}</span>
-                                    </div>
-                                )}
-
-                                {/* Capture Buttons */}
-                                <div className="flex flex-col items-center justify-center gap-2 pt-1">
-                                    {!scanAngles[currentAngle] && !isCameraBlocked ? (
-                                        <>
-                                            <button
-                                                type="button"
-                                                onClick={capturePhoto}
-                                                className="w-16 h-16 rounded-full border-4 border-[#1C1614] bg-white flex items-center justify-center hover:scale-105 active:scale-95 transition-all shadow-md cursor-pointer"
-                                                title={`Capture ${currentAngle} View`}
-                                            >
-                                                <span className="w-10 h-10 rounded-full bg-[#1C1614] block" />
-                                            </button>
-                                            <span className="text-xs font-mono font-bold text-[#1C1614] capitalize">
-                                                Tap to Snap {currentAngle} View
-                                            </span>
-                                        </>
-                                    ) : scanAngles[currentAngle] ? (
-                                        <div className="flex items-center gap-2 w-full">
-                                            <button
-                                                type="button"
-                                                onClick={() => {
-                                                    const copy = { ...scanAngles };
-                                                    delete copy[currentAngle];
-                                                    setScanAngles(copy);
-                                                    startCamera();
-                                                }}
-                                                className="flex-1 py-3 rounded-full bg-white border border-[#E2D9CE] text-[#1C1614] font-mono text-xs font-bold hover:bg-[#F2ECE4] cursor-pointer"
-                                            >
-                                                Retake this angle
-                                            </button>
-                                            {currentAngle !== 'right' ? (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setCurrentAngle(currentAngle === 'front' ? 'left' : 'right')}
-                                                    className="flex-1 py-3 rounded-full bg-[#1C1614] text-white font-mono text-xs font-bold hover:bg-black cursor-pointer"
-                                                >
-                                                    Next Angle →
-                                                </button>
-                                            ) : (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => setStep(5)}
-                                                    className="flex-1 py-3 rounded-full bg-[#1C1614] text-white font-mono text-xs font-bold hover:bg-black cursor-pointer"
-                                                >
-                                                    Review All Angles →
-                                                </button>
-                                            )}
-                                        </div>
-                                    ) : null}
-
-                                    {/* Upload Option for Active Angle */}
-                                    <div className="w-full pt-1">
-                                        <button
-                                            type="button"
-                                            onClick={() => fileInputRef.current?.click()}
-                                            className="w-full py-2.5 rounded-full bg-white border border-[#E2D9CE] text-[#1C1614] font-mono text-xs font-bold hover:bg-[#F2ECE4] transition-all flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
-                                        >
-                                            <UploadCloud className="w-4 h-4 text-[#9E4D36]" />
-                                            <span className="capitalize">Upload {currentAngle} Photo from Gallery</span>
-                                        </button>
-                                        <input
-                                            ref={fileInputRef}
-                                            type="file"
-                                            accept="image/*"
-                                            capture="user"
-                                            onChange={handleFileUpload}
-                                            className="hidden"
-                                        />
-                                    </div>
-                                </div>
-
-                                {/* Review and Continue Button if at least 1 angle captured */}
-                                {Object.keys(scanAngles).length > 0 && (
-                                    <button
-                                        type="button"
-                                        onClick={() => {
-                                            stopCamera();
-                                            setStep(5);
-                                        }}
-                                        className="w-full py-3.5 rounded-full bg-[#1C1614] text-white font-mono text-xs font-bold hover:bg-black transition-all shadow-md flex items-center justify-center gap-2 cursor-pointer mt-1"
-                                    >
-                                        <span>Continue to Review ({Object.keys(scanAngles).length}/3 angles captured) →</span>
-                                    </button>
-                                )}
+                                <GuidedFaceScanner
+                                    initialAngles={scanAngles}
+                                    dayBadge={isFirstTime ? 'Day 1' : `Day ${dynamicDay}`}
+                                    submitLabel="Continue to Review →"
+                                    onComplete={(angles) => {
+                                        setScanAngles(angles);
+                                        setCapturedImage(angles.front);
+                                        setStep(5);
+                                    }}
+                                />
 
                                 <div className="pt-1">
                                     <button
                                         type="button"
-                                        onClick={() => {
-                                            stopCamera();
-                                            setStep(3);
-                                        }}
+                                        onClick={() => setStep(3)}
                                         className="py-2.5 px-4 rounded-full bg-white border border-[#E2D9CE] text-[#1C1614] font-mono text-xs font-bold hover:bg-[#F2ECE4] cursor-pointer"
                                     >
                                         ← Back to routine

@@ -60,20 +60,31 @@ export async function POST(request: Request) {
         const existingScans = await getScansByUser(lookupKey);
         const calculatedDay = dayNumber || (existingScans.length === 0 ? 1 : (existingScans.length * 7) + 1);
 
-        // Persist front image to Cloudinary when credentials are configured (safe fallback otherwise)
+        // Persist captured angles to Cloudinary when credentials are configured (safe fallback otherwise)
         const primaryImage = images?.front || imageUrl || '/images/scan-before-wide.jpg';
-        const frontUpload =
-            typeof primaryImage === 'string' && primaryImage.startsWith('data:image/')
-                ? await uploadScanImage(primaryImage, {
-                      userId: lookupKey,
-                      tag: 'front',
-                      dayNumber: calculatedDay,
-                  })
-                : { url: primaryImage };
+        const uploadAngle = async (img: unknown, tag: 'front' | 'left' | 'right') => {
+            if (typeof img === 'string' && img.startsWith('data:image/')) {
+                const res = await uploadScanImage(img, {
+                    userId: lookupKey,
+                    tag,
+                    dayNumber: calculatedDay,
+                });
+                return res.url;
+            }
+            return typeof img === 'string' ? img : undefined;
+        };
+
+        const [frontUrl, leftUrl, rightUrl] = await Promise.all([
+            uploadAngle(primaryImage, 'front'),
+            uploadAngle(images?.left, 'left'),
+            uploadAngle(images?.right, 'right'),
+        ]);
 
         const resolvedImages = {
             ...(images || {}),
-            front: frontUpload.url,
+            front: frontUrl || primaryImage,
+            ...(leftUrl ? { left: leftUrl } : {}),
+            ...(rightUrl ? { right: rightUrl } : {}),
         };
 
         // Run OpenRouter Qwen Vision inference (with automatic clinical fallback if unreachable)
@@ -129,7 +140,7 @@ export async function POST(request: Request) {
             traineeId,
             token,
             dayNumber: calculatedDay,
-            imageUrl: frontUpload.url,
+            imageUrl: resolvedImages.front,
             images: resolvedImages,
             qwenRawJson: aiAnalysis.qwenRawJson,
             hyperpigmentationIndex: calculatedPigmentIndex,

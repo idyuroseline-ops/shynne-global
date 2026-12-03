@@ -15,7 +15,9 @@ import {
     Check,
     ExternalLink,
     Sparkles,
+    Camera,
 } from 'lucide-react';
+import { QuickScanModal } from '../components/quick-scan-modal';
 import {
     ScanRecord,
     SpatialRegion,
@@ -39,6 +41,8 @@ function AdminTrainingStudioContent() {
     const [isLoading, setIsLoading] = useState<boolean>(true);
     const [isSaving, setIsSaving] = useState<boolean>(false);
     const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
+    const [isQuickScanOpen, setIsQuickScanOpen] = useState<boolean>(false);
+    const [activeViewAngle, setActiveViewAngle] = useState<'front' | 'left' | 'right'>('front');
     const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
     // Trainer state
@@ -115,6 +119,7 @@ function AdminTrainingStudioContent() {
         const found = scans.find((s) => s._id === selectedScanId);
         if (found) {
             setCurrentScan(found);
+            setActiveViewAngle('front');
             setIsVerified(found.humanVerified || false);
 
             const overrides = found.annotationOverrides;
@@ -368,15 +373,28 @@ function AdminTrainingStudioContent() {
         <div className="p-6 md:p-8 max-w-[1600px] mx-auto flex flex-col gap-6 font-sans">
             {/* Header Area Matching Screenshot 1 & 2 */}
             <div className="flex flex-col gap-2">
-                <span className="text-[10px] font-mono tracking-widest text-[#8A7F77] uppercase font-bold">
-                    SHYNNE / CLINICAL WORKSPACE
-                </span>
-                <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[#1C1614] m-0 tracking-tight">
-                    Training studio
-                </h1>
-                <p className="text-xs text-[#7A6F68] m-0">
-                    Longitudinal facial scans · Clinician annotation &amp; ground-truth calibration
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-col gap-1">
+                        <span className="text-[10px] font-mono tracking-widest text-[#8A7F77] uppercase font-bold">
+                            SHYNNE / CLINICAL WORKSPACE
+                        </span>
+                        <h1 className="font-serif text-3xl sm:text-4xl font-normal text-[#1C1614] m-0 tracking-tight">
+                            Training studio
+                        </h1>
+                        <p className="text-xs text-[#7A6F68] m-0">
+                            Longitudinal facial scans · Clinician annotation &amp; ground-truth calibration
+                        </p>
+                    </div>
+
+                    <button
+                        type="button"
+                        onClick={() => setIsQuickScanOpen(true)}
+                        className="px-4 py-2.5 rounded-full bg-[#1C1614] text-white font-mono text-xs font-bold hover:bg-black transition-all shadow-sm inline-flex items-center gap-2 cursor-pointer"
+                    >
+                        <Camera className="w-3.5 h-3.5 text-[#E89A7F]" />
+                        <span>+ Guided 3-Angle Scan</span>
+                    </button>
+                </div>
 
                 {/* Scan Status Badges Bar */}
                 {currentScan && (
@@ -596,6 +614,30 @@ function AdminTrainingStudioContent() {
                         </div>
                     </div>
 
+                    {/* Multi-Angle Selector (shown when left or right 45° angles were captured) */}
+                    {(currentScan?.images?.left || currentScan?.images?.right) && (
+                        <div className="flex items-center gap-1.5 bg-white border border-[#E5DDD2] rounded-2xl p-1 w-fit">
+                            {(['front', 'left', 'right'] as const).map((ang) => {
+                                const hasImg = ang === 'front' ? Boolean(currentScan?.images?.front || currentScan?.imageUrl) : Boolean(currentScan?.images?.[ang]);
+                                if (!hasImg) return null;
+                                return (
+                                    <button
+                                        key={ang}
+                                        type="button"
+                                        onClick={() => setActiveViewAngle(ang)}
+                                        className={`px-3 py-1 rounded-xl text-[11px] font-mono font-bold transition-all cursor-pointer ${
+                                            activeViewAngle === ang
+                                                ? 'bg-[#1C1614] text-white'
+                                                : 'text-[#6A5F57] hover:bg-[#FAF8F5]'
+                                        }`}
+                                    >
+                                        {ang === 'front' ? 'Front' : ang === 'left' ? 'Left 45°' : 'Right 45°'}
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
+
                     {/* Face Image Container */}
                     <div
                         ref={imageContainerRef}
@@ -607,12 +649,18 @@ function AdminTrainingStudioContent() {
                     >
                         {/* Top-left Image Meta Badge */}
                         <div className="absolute top-3 left-3 z-10 px-2.5 py-1 rounded-full text-[11px] font-mono bg-white/95 backdrop-blur-md text-[#1C1614] font-medium border border-black/10 shadow-xs">
-                            P-024 · Day 14 · Front view
+                            {currentScan?.userId?.startsWith('P-') ? currentScan.userId : currentScan?.userId || 'P-024'} · Day {currentScan?.dayNumber || 1} · {activeViewAngle === 'front' ? 'Front view' : activeViewAngle === 'left' ? 'Left 45°' : 'Right 45°'}
                         </div>
 
                         {/* Portrait Image */}
                         <img
-                            src={currentScan?.imageUrl || '/images/scan-before-wide.jpg'}
+                            src={
+                                activeViewAngle === 'left'
+                                    ? currentScan?.images?.left || currentScan?.imageUrl || '/images/scan-before-wide.jpg'
+                                    : activeViewAngle === 'right'
+                                    ? currentScan?.images?.right || currentScan?.imageUrl || '/images/scan-before-wide.jpg'
+                                    : currentScan?.images?.front || currentScan?.imageUrl || '/images/scan-before-wide.jpg'
+                            }
                             alt="Face scan subject"
                             className="w-full h-full object-cover object-center pointer-events-none"
                         />
@@ -1016,6 +1064,15 @@ function AdminTrainingStudioContent() {
                     </div>
                 </aside>
             </div>
+
+            <QuickScanModal
+                isOpen={isQuickScanOpen}
+                onClose={() => setIsQuickScanOpen(false)}
+                onScanCreated={async (newId) => {
+                    await loadScans();
+                    setSelectedScanId(newId);
+                }}
+            />
         </div>
     );
 }
