@@ -375,7 +375,7 @@ export async function updateScanVerification(
     }
 ): Promise<ScanRecord | null> {
     const store = readStore<ScanRecord>(SCANS_FILE);
-    const scan = store.get(id);
+    const scan = store.get(id) || (await getScanById(id));
 
     const verifiedAt = new Date().toISOString();
     const db = await getMongoDb();
@@ -413,6 +413,53 @@ export async function updateScanVerification(
         annotationOverrides: updates.annotationOverrides
             ? { ...scan.annotationOverrides, ...updates.annotationOverrides }
             : scan.annotationOverrides,
+    };
+
+    store.set(id, updated);
+    writeStore(SCANS_FILE, store);
+    return updated;
+}
+
+export async function updateScanAIAnalysis(
+    id: string,
+    updates: {
+        qwenRawJson: ScanRecord['qwenRawJson'];
+        hyperpigmentationIndex: number;
+        barrierHealthStatus: BarrierHealthStatus;
+        activeLesionCount: number;
+        recommendedIngredients: string[];
+        climateContext: ScanRecord['climateContext'];
+    }
+): Promise<ScanRecord | null> {
+    const store = readStore<ScanRecord>(SCANS_FILE);
+    const scan = store.get(id) || (await getScanById(id));
+
+    const db = await getMongoDb();
+    if (db) {
+        try {
+            await db.collection<any>('scans').updateOne(
+                { _id: id },
+                {
+                    $set: {
+                        qwenRawJson: updates.qwenRawJson,
+                        hyperpigmentationIndex: updates.hyperpigmentationIndex,
+                        barrierHealthStatus: updates.barrierHealthStatus,
+                        activeLesionCount: updates.activeLesionCount,
+                        recommendedIngredients: updates.recommendedIngredients,
+                        climateContext: updates.climateContext,
+                    },
+                }
+            );
+        } catch (err) {
+            console.warn('[MongoDB] updateScanAIAnalysis error:', err);
+        }
+    }
+
+    if (!scan) return null;
+
+    const updated: ScanRecord = {
+        ...scan,
+        ...updates,
     };
 
     store.set(id, updated);

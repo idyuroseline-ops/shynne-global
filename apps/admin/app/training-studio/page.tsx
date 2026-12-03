@@ -14,6 +14,7 @@ import {
     ShieldCheck,
     Check,
     ExternalLink,
+    Sparkles,
 } from 'lucide-react';
 import {
     ScanRecord,
@@ -37,6 +38,7 @@ function AdminTrainingStudioContent() {
     const [cohortFilter, setCohortFilter] = useState<string>(cohortParam || '2026 · Batch 1');
     const [isLoading, setIsLoading] = useState<boolean>(true);
     const [isSaving, setIsSaving] = useState<boolean>(false);
+    const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
     const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
     // Trainer state
@@ -120,10 +122,15 @@ function AdminTrainingStudioContent() {
             setHyperpigmentationIndex(overrides?.hyperpigmentation_index ?? found.hyperpigmentationIndex ?? 58);
             setLesionCount(overrides?.active_lesion_count ?? found.activeLesionCount ?? 4);
 
+            const rawRegions = [
+                ...(found.qwenRawJson?.hyperpigmentation_regions || []),
+                ...(found.qwenRawJson?.active_lesions || []),
+            ];
+
             if (overrides?.regions && overrides.regions.length > 0) {
                 setRegions(overrides.regions);
-            } else if (found.qwenRawJson?.hyperpigmentation_regions && found.qwenRawJson.hyperpigmentation_regions.length > 0) {
-                setRegions(found.qwenRawJson.hyperpigmentation_regions);
+            } else if (rawRegions.length > 0) {
+                setRegions(rawRegions);
             } else {
                 // Realistic benchmark regions as seen in screenshot
                 setRegions([
@@ -305,6 +312,49 @@ function AdminTrainingStudioContent() {
         } finally {
             setIsSaving(false);
             setTimeout(() => setStatusMessage(null), 3500);
+        }
+    };
+
+    // Run OpenRouter Qwen Vision model directly inside Training Studio
+    const handleRunAIAnalysis = async () => {
+        if (!selectedScanId || isVerified) return;
+        setIsAnalyzing(true);
+        setStatusMessage(null);
+
+        try {
+            const res = await fetch(`/api/scans/${selectedScanId}/analyze`, {
+                method: 'POST',
+            });
+            const json = await res.json();
+
+            if (res.ok && json?.data) {
+                const updated: ScanRecord = json.data;
+                setScans((prev) => prev.map((s) => (s._id === updated._id ? updated : s)));
+                setCurrentScan(updated);
+                setBarrierStatus(updated.barrierHealthStatus);
+                setHyperpigmentationIndex(updated.hyperpigmentationIndex);
+                setLesionCount(updated.activeLesionCount);
+                setIngredients(updated.recommendedIngredients || []);
+                const aiRegions = [
+                    ...(updated.qwenRawJson?.hyperpigmentation_regions || []),
+                    ...(updated.qwenRawJson?.active_lesions || []),
+                ];
+                if (aiRegions.length > 0) {
+                    setRegions(aiRegions);
+                }
+                setStatusMessage(
+                    json.aiSource === 'openrouter'
+                        ? `Qwen Vision analysis updated (${json.model})`
+                        : 'Clinical baseline analysis applied (fallback)'
+                );
+            } else {
+                setStatusMessage(json?.error || 'AI analysis failed.');
+            }
+        } catch (err) {
+            setStatusMessage('Failed to reach AI vision service.');
+        } finally {
+            setIsAnalyzing(false);
+            setTimeout(() => setStatusMessage(null), 4000);
         }
     };
 
@@ -515,6 +565,19 @@ function AdminTrainingStudioContent() {
                                         className="px-3.5 py-1.5 rounded-xl bg-[#1C1614] text-white text-xs font-mono font-medium hover:bg-black transition-all shadow-xs cursor-pointer"
                                     >
                                         + Place 10% box
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleRunAIAnalysis}
+                                        disabled={isAnalyzing || !selectedScanId}
+                                        className="px-3.5 py-1.5 rounded-xl bg-[#FBEAE3] border border-[#F2D5CA] text-[#9E4D36] text-xs font-mono font-bold hover:bg-[#f7ddd2] transition-all cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-60"
+                                    >
+                                        {isAnalyzing ? (
+                                            <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                                        ) : (
+                                            <Sparkles className="w-3.5 h-3.5" />
+                                        )}
+                                        <span>{isAnalyzing ? 'Analyzing...' : 'Run AI Vision'}</span>
                                     </button>
                                     <button
                                         type="button"
@@ -731,7 +794,9 @@ function AdminTrainingStudioContent() {
                         <div className="flex items-center justify-between">
                             <div className="flex flex-col">
                                 <span className="text-[10px] text-[#8A7F77]">AI estimate</span>
-                                <span className="font-serif text-2xl font-normal text-[#1C1614]">62</span>
+                                <span className="font-serif text-2xl font-normal text-[#1C1614]">
+                                    {currentScan?.hyperpigmentationIndex ?? hyperpigmentationIndex}
+                                </span>
                             </div>
                             <div className="flex flex-col text-right">
                                 <span className="text-[10px] text-[#8A7F77]">Clinician override</span>

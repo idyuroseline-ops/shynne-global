@@ -226,8 +226,8 @@ export function Footer() {
                                         </Link>
                                     </li>
                                     <li>
-                                        <a href="https://forms.gle/5VJa9kdC9ZW1QJGj6" target="_blank" rel="noopener noreferrer" className="text-[#FAF7F2] hover:text-[#E29D80] transition-colors">
-                                            Waitlist Form
+                                        <a href="https://app.shynne.app" className="text-[#FAF7F2] hover:text-[#E29D80] transition-colors">
+                                            Open Shynne App
                                         </a>
                                     </li>
                                     <li>

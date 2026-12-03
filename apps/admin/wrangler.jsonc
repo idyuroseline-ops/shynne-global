@@ -1,0 +1,30 @@
+{
+  "name": "shynne-admin",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2025-11-01",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public"
+  ],
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "shynne-admin"
+    }
+  ],
+  "routes": [
+    {
+      "pattern": "admin.shynne.app",
+      "custom_domain": true
+    }
+  ],
+  "vars": {
+    "NEXT_PUBLIC_SITE_URL": "https://admin.shynne.app",
+    "MONGODB_DB": "shynne",
+    "OPENROUTER_MODEL": "qwen/qwen-2.5-vl-72b-instruct"
+  }
+}

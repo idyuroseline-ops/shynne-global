@@ -6,8 +6,6 @@ export * from "./watch-your-changes";
 export * from "./Routine-checks";
 export * from "./climate";
 export * from "./skin-growth";
-export * from "./AI-scan-page";
 export * from "./community-page";
 export * from "./rewards-page";
-export * from "./ghost-camera-overlay";
 export * from "./progress-tracking-view";

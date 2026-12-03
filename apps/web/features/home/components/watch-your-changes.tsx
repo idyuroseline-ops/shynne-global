@@ -1,9 +1,9 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
 import { ArrowUpRight, Sparkles } from 'lucide-react';
 import { ProgressTrackingView } from './progress-tracking-view';
+import { trackGAEvent } from '@/shared/utils/analytics';
 
 export function WatchYourChanges() {
     return (
@@ -33,13 +33,14 @@ export function WatchYourChanges() {
                             Start with a Day 1 baseline scan. Follow your daily ritual. Then check in again with our 15% Ghost Overlay camera to track quantitative changes in hyperpigmentation and barrier restoration.
                         </p>
                         <div className="mt-4 flex items-center gap-3 flex-wrap">
-                            <Link
-                                href="#scan"
+                            <a
+                                href="https://app.shynne.app"
+                                onClick={() => trackGAEvent('cta_get_started', { location: 'progress_section' })}
                                 className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-white text-[var(--color-espresso)] font-semibold text-xs sm:text-sm hover:bg-white/90 transition-all shadow-sm group focus:outline-none"
                             >
-                                <span>Track with Ghost Camera</span>
+                                <span>Get started in the app</span>
                                 <ArrowUpRight className="w-4 h-4 text-[var(--color-espresso)] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                            </Link>
+                            </a>
                         </div>
                     </div>
                 </div>

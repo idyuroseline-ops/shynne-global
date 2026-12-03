@@ -38,7 +38,7 @@ export function middleware(req: NextRequest) {
         }
     }
 
-    if (pathname.startsWith('/api/scans')) {
+    if (pathname === '/api/scans') {
         // Participant check-in scan submission
         if (req.method === 'POST') {
             return NextResponse.next();

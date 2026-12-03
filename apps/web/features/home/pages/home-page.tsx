@@ -7,9 +7,7 @@ import {
     RoutineChecks,
     Climate,
     SkinGrowth,
-    AIScanPage,
     CommunityPage,
-    RewardsPage,
 } from "../components";
 import { Footer } from "@/shared/components/layout";
 
@@ -24,9 +22,7 @@ export function HomePage() {
             <RoutineChecks />
             <Climate />
             <SkinGrowth />
-            <AIScanPage />
             <CommunityPage />
-            {/* <RewardsPage /> */}
             <Footer />
         </div>
     );

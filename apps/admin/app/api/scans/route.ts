@@ -1,6 +1,14 @@
 import { NextResponse } from 'next/server';
-import { getAllScans, getScansByUser, getBaselineScan, getLatestScan, saveScanRecord } from '@shynne/database';
-import { ScanRecord, QwenScanOutput, MetricDeltas } from '@shynne/types';
+import {
+    getAllScans,
+    getScansByUser,
+    getBaselineScan,
+    getLatestScan,
+    saveScanRecord,
+    uploadScanImage,
+} from '@shynne/database';
+import { MetricDeltas } from '@shynne/types';
+import { runQwenSkinAnalysis } from '@/lib/qwen-vision';
 
 export async function GET(request: Request) {
     try {
@@ -52,15 +60,38 @@ export async function POST(request: Request) {
         const existingScans = await getScansByUser(lookupKey);
         const calculatedDay = dayNumber || (existingScans.length === 0 ? 1 : (existingScans.length * 7) + 1);
 
-        // Derive dynamic clinical AI biomarkers based on participant reported skin signals
-        const hasAcne = concerns.some((c: string) => c.toLowerCase().includes('breakout') || c.toLowerCase().includes('acne'));
-        const hasPigment = concerns.some((c: string) => c.toLowerCase().includes('pigment') || c.toLowerCase().includes('dark spot'));
-        const hasSensitivity = concerns.some((c: string) => c.toLowerCase().includes('sensitiv') || c.toLowerCase().includes('redness') || c.toLowerCase().includes('barrier'));
-        const hasDryness = concerns.some((c: string) => c.toLowerCase().includes('dry') || c.toLowerCase().includes('flak'));
+        // Persist front image to Cloudinary when credentials are configured (safe fallback otherwise)
+        const primaryImage = images?.front || imageUrl || '/images/scan-before-wide.jpg';
+        const frontUpload =
+            typeof primaryImage === 'string' && primaryImage.startsWith('data:image/')
+                ? await uploadScanImage(primaryImage, {
+                      userId: lookupKey,
+                      tag: 'front',
+                      dayNumber: calculatedDay,
+                  })
+                : { url: primaryImage };
 
-        const calculatedPigmentIndex = hasPigment ? 54 : 32;
-        const calculatedBarrier: 'intact' | 'mildly_impaired' = hasSensitivity || hasDryness ? 'mildly_impaired' : 'intact';
-        const calculatedLesions = hasAcne ? 3 : 0;
+        const resolvedImages = {
+            ...(images || {}),
+            front: frontUpload.url,
+        };
+
+        // Run OpenRouter Qwen Vision inference (with automatic clinical fallback if unreachable)
+        const aiAnalysis = await runQwenSkinAnalysis({
+            images: {
+                front: resolvedImages.front || primaryImage,
+                left: images?.left,
+                right: images?.right,
+            },
+            climate: body.climate,
+            concerns,
+            dayNumber: calculatedDay,
+            routineSummary,
+        });
+
+        const calculatedPigmentIndex = aiAnalysis.hyperpigmentationIndex;
+        const calculatedBarrier = aiAnalysis.barrierHealthStatus;
+        const calculatedLesions = aiAnalysis.activeLesionCount;
 
         // Compute longitudinal delta against baseline scan if available
         let deltas: MetricDeltas | undefined = undefined;
@@ -93,68 +124,19 @@ export async function POST(request: Request) {
             };
         }
 
-        const calculatedIngredients: string[] = [];
-        if (hasPigment) calculatedIngredients.push('Azelaic Acid 10%', 'Niacinamide 4%');
-        if (hasAcne) calculatedIngredients.push('Zinc PCA', 'Salicylic Acid 2%');
-        if (hasSensitivity || hasDryness) calculatedIngredients.push('Ceramides NP', 'Centella Asiatica (Cica)');
-        if (calculatedIngredients.length === 0) calculatedIngredients.push('Niacinamide 3%', 'Ceramides NP', 'Zinc PCA');
-
-        // Pre-populate realistic AI inference
-        const defaultRawJson: QwenScanOutput = {
-            hyperpigmentation_index: calculatedPigmentIndex,
-            hyperpigmentation_regions: [
-                {
-                    id: `anno_ai_hp_${Date.now()}`,
-                    label: hasPigment ? 'Post-Inflammatory Hyperpigmentation (PIH)' : 'Even Tone Profile',
-                    type: 'hyperpigmentation',
-                    x: 35,
-                    y: 42,
-                    width: 14,
-                    height: 12,
-                    severity: hasPigment ? 'moderate' : 'mild',
-                    confidence: 0.94,
-                },
-                {
-                    id: `anno_ai_red_${Date.now()}`,
-                    label: hasSensitivity ? 'Mid-Cheek Erythema / Barrier Redness' : 'Balanced Midface',
-                    type: 'barrier_redness',
-                    x: 52,
-                    y: 50,
-                    width: 16,
-                    height: 14,
-                    severity: hasSensitivity ? 'mild' : undefined,
-                    confidence: 0.89,
-                },
-            ],
-            barrier_health_status: calculatedBarrier,
-            active_lesion_count: calculatedLesions,
-            recommended_ingredients: Array.from(new Set(calculatedIngredients)).slice(0, 4),
-            climate_context: {
-                temp: '26°C',
-                humidity: '68%',
-                zone: 'Tropical / Urban AC',
-            },
-            skinType: {
-                friendlyName: hasAcne && hasPigment ? 'Melanin-Rich, Blemish-Prone' : 'Combination, Barrier-Sensitive',
-                simpleSummary: hasPigment
-                    ? 'Localized post-inflammatory pigment on lateral cheek with underlying barrier resilience.'
-                    : 'Balanced skin texture with stable cutaneous barrier.',
-            },
-        };
-
         const newRecord = await saveScanRecord({
             userId,
             traineeId,
             token,
             dayNumber: calculatedDay,
-            imageUrl,
-            images: images || { front: imageUrl },
-            qwenRawJson: defaultRawJson,
+            imageUrl: frontUpload.url,
+            images: resolvedImages,
+            qwenRawJson: aiAnalysis.qwenRawJson,
             hyperpigmentationIndex: calculatedPigmentIndex,
             barrierHealthStatus: calculatedBarrier,
             activeLesionCount: calculatedLesions,
-            recommendedIngredients: defaultRawJson.recommended_ingredients,
-            climateContext: defaultRawJson.climate_context,
+            recommendedIngredients: aiAnalysis.recommendedIngredients,
+            climateContext: aiAnalysis.climateContext,
             humanVerified: false, // Must be verified by clinician admin
             cohortTag,
             activeRegimen,
@@ -164,7 +146,15 @@ export async function POST(request: Request) {
             deltas,
         });
 
-        return NextResponse.json({ success: true, data: newRecord }, { status: 201 });
+        return NextResponse.json(
+            {
+                success: true,
+                aiSource: aiAnalysis.aiSource,
+                model: aiAnalysis.model,
+                data: newRecord,
+            },
+            { status: 201 }
+        );
     } catch (err: any) {
         console.error('[API_ADMIN_SCANS_POST_ERROR]', err);
         return NextResponse.json({ error: err?.message || 'Failed to record scan' }, { status: 500 });

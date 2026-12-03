@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { ArrowUpRight, Menu, X } from 'lucide-react';
+import { trackGAEvent } from '@/shared/utils/analytics';
 
 export function HomeHero() {
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -85,6 +86,14 @@ export function HomeHero() {
                                 {link.label}
                             </Link>
                         ))}
+                        <a
+                            href="https://app.shynne.app"
+                            onClick={() => trackGAEvent('cta_get_started', { location: 'navbar' })}
+                            className="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-white text-[#140e0c] text-xs font-semibold hover:bg-white/90 transition-all shadow-sm"
+                        >
+                            <span>Get Started</span>
+                            <ArrowUpRight className="w-3.5 h-3.5" />
+                        </a>
                     </div>
 
                     {/* Mobile Menu Button */}
@@ -115,6 +124,17 @@ export function HomeHero() {
                                     {link.label}
                                 </Link>
                             ))}
+                            <a
+                                href="https://app.shynne.app"
+                                onClick={() => {
+                                    trackGAEvent('cta_get_started', { location: 'mobile_menu' });
+                                    setMobileMenuOpen(false);
+                                }}
+                                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-white text-[#140e0c] text-sm font-semibold hover:bg-white/90 transition-all mt-2"
+                            >
+                                <span>Get Started</span>
+                                <ArrowUpRight className="w-4 h-4" />
+                            </a>
                         </div>
                     </div>
                 )}
@@ -137,14 +157,18 @@ export function HomeHero() {
                     </p>
 
                     {/* Main Action Button */}
-                    <div className="flex items-center mb-6 sm:mb-8 animate-hero-fade-up [animation-delay:660ms]">
-                        <Link
-                            href="#scan"
+                    <div className="flex flex-col items-start gap-3 mb-6 sm:mb-8 animate-hero-fade-up [animation-delay:660ms]">
+                        <p className="font-sans text-sm sm:text-[15px] font-medium text-[var(--color-glow-hero-cream)] m-0">
+                            Want your skin to transform?
+                        </p>
+                        <a
+                            href="https://app.shynne.app"
+                            onClick={() => trackGAEvent('cta_get_started', { location: 'hero' })}
                             className="inline-flex items-center gap-2 px-7 py-3.5 rounded-full bg-white text-[#140e0c] text-sm sm:text-[15px] font-semibold hover:bg-white/90 hover:shadow-2xl transition-all duration-200 group focus:outline-none focus-visible:ring-2 focus-visible:ring-white shadow-lg"
                         >
-                            <span>Explore the approach</span>
+                            <span>Get started</span>
                             <ArrowUpRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                        </Link>
+                        </a>
                     </div>
                 </div>
             </div>

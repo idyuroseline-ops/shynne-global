@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import { ArrowUpRight, X, Check, Loader2 } from 'lucide-react';
+import { trackGAEvent } from '@/shared/utils/analytics';
 
 export function CommunityPage() {
     const [isModalOpen, setIsModalOpen] = useState(false);
@@ -53,12 +54,11 @@ export function CommunityPage() {
         }, 300);
     };
 
-    // Check if required fields are filled (age is optional)
+    // Check if required fields are filled (age and feature are optional)
     const isFormComplete = Boolean(
         formData.name.trim() &&
         formData.email.trim().includes('@') &&
-        formData.location.trim() &&
-        formData.feature.trim()
+        formData.location.trim()
     );
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -69,7 +69,7 @@ export function CommunityPage() {
         const resolvedFeature = formData.feature.trim();
 
         try {
-            await fetch('/api/waitlist', {
+            await fetch('/api/community', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -83,10 +83,11 @@ export function CommunityPage() {
                 }),
             });
         } catch (error) {
-            console.error('Waitlist submission error:', error);
+            console.error('Community submission error:', error);
         } finally {
             setLoading(false);
             setSubmitted(true);
+            trackGAEvent('community_signup_submit', { location: formData.location.trim() || 'unspecified' });
             // Direct to WhatsApp Community
             window.open('https://chat.whatsapp.com/JNRfdlpEyshARLyjROD0Kf', '_blank');
         }
@@ -139,7 +140,10 @@ export function CommunityPage() {
                         <div className="mt-6 sm:mt-8 flex items-center">
                             <button
                                 type="button"
-                                onClick={() => setIsModalOpen(true)}
+                                onClick={() => {
+                                    trackGAEvent('community_modal_open');
+                                    setIsModalOpen(true);
+                                }}
                                 className="group inline-flex items-center gap-2.5 px-6 py-3 rounded-full bg-[var(--color-text-primary)] text-white text-xs sm:text-sm font-medium tracking-wide shadow-sm hover:bg-[var(--color-action-accent)] hover:shadow-md transition-all duration-300 transform hover:-translate-y-0.5 active:translate-y-0 cursor-pointer"
                             >
                                 {/* WhatsApp Icon */}
@@ -298,15 +302,13 @@ export function CommunityPage() {
                                             htmlFor="community-feature"
                                             className="block text-[11px] sm:text-xs font-mono font-semibold uppercase tracking-wider text-[var(--color-text-secondary)] mb-1"
                                         >
-                                            What feature are you forward to the most?{' '}
-                                            <span className="text-[var(--color-action-accent)]">*</span>
+                                            What feature are you forward to the most?
                                         </label>
                                         <p className="font-sans text-[11px] sm:text-xs text-[var(--color-text-muted)] mb-2">
-                                            write the feature you are most excited to see in the field
+                                            Optional: write the feature you are most excited to see in the field
                                         </p>
                                         <textarea
                                             id="community-feature"
-                                            required
                                             rows={3}
                                             value={formData.feature}
                                             onChange={(e) =>
@@ -353,7 +355,7 @@ export function CommunityPage() {
 
                                         {!isFormComplete && (
                                             <p className="font-sans text-[11px] text-center text-[var(--color-text-muted)] mt-2">
-                                                Please complete all fields above to activate the community link.
+                                                Please complete the required fields above to activate the community link.
                                             </p>
                                         )}
                                     </div>
